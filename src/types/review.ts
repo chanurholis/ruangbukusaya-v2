@@ -1,0 +1,14 @@
+export type Review = {
+  id?: string;
+  slug: string;
+  title: string;
+  date: string;
+  excerpt: string;
+  content: string;
+  author: string;
+  book_title?: string;
+  book_author?: string;
+  rating?: number;
+  category?: string;
+  created_at?: string;
+};
