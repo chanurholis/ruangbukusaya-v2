@@ -2,12 +2,24 @@ import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
 import { supabase } from "@/lib/supabase";
 import type { Review } from "@/types/review";
+import { SITE_URL, SITE_NAME } from "@/lib/constants";
 import type { Metadata } from "next";
 
 export const revalidate = 60;
 
+const pageTitle = "Arsip Ulasan Buku";
+const pageDesc = "Daftar lengkap ulasan dan resensi buku di Ruang Buku Saya.";
+
 export const metadata: Metadata = {
-  title: "Arsip Ulasan Buku",
+  title: pageTitle,
+  description: pageDesc,
+  alternates: { canonical: `${SITE_URL}/reviews` },
+  openGraph: {
+    title: pageTitle,
+    description: pageDesc,
+    url: `${SITE_URL}/reviews`,
+    siteName: SITE_NAME,
+  },
 };
 
 async function getReviews(): Promise<Review[]> {

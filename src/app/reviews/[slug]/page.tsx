@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { supabase } from "@/lib/supabase";
+import { SITE_URL, SITE_NAME } from "@/lib/constants";
 import type { Review } from "@/types/review";
 import type { Metadata } from "next";
 
@@ -24,9 +25,25 @@ export async function generateMetadata({
   const { slug } = await params;
   const review = await getReview(slug);
   if (!review) return { title: "Tidak ditemukan" };
+  const url = `${SITE_URL}/reviews/${slug}`;
   return {
     title: review.title,
     description: review.excerpt,
+    alternates: { canonical: url },
+    openGraph: {
+      type: "article",
+      title: review.title,
+      description: review.excerpt,
+      url,
+      siteName: SITE_NAME,
+      publishedTime: review.date,
+      authors: [review.author],
+    },
+    twitter: {
+      card: "summary_large_image",
+      title: review.title,
+      description: review.excerpt,
+    },
   };
 }
 
