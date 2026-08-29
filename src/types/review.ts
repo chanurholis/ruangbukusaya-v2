@@ -10,5 +10,6 @@ export type Review = {
   book_author?: string;
   rating?: number;
   category?: string;
+  cover_image?: string;
   created_at?: string;
 };

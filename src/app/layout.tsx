@@ -1,18 +1,18 @@
 import type { Metadata } from "next";
-import { Plus_Jakarta_Sans, Lora } from "next/font/google";
+import { Inter, Space_Grotesk } from "next/font/google";
 import Link from "next/link";
 import { GoogleAnalytics } from "@next/third-parties/google";
 import { SITE_URL, SITE_NAME, SITE_DESCRIPTION } from "@/lib/constants";
 import "./globals.css";
 
-const sans = Plus_Jakarta_Sans({
+const sans = Inter({
   variable: "--font-sans",
   subsets: ["latin"],
   display: "swap",
 });
 
-const serif = Lora({
-  variable: "--font-serif",
+const heading = Space_Grotesk({
+  variable: "--font-heading",
   subsets: ["latin"],
   display: "swap",
 });
@@ -44,32 +44,29 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="id" className={`${sans.variable} ${serif.variable} h-full antialiased`}>
-      <body className="flex min-h-full flex-col bg-background font-sans text-foreground selection:bg-primary/10 selection:text-primary">
-        {/* Navbar */}
-        <header className="sticky top-0 z-40 border-b border-border/80 bg-card/95 backdrop-blur-sm">
-          <div className="mx-auto flex max-w-5xl items-center justify-between px-4 py-3 sm:px-6">
+    <html lang="id" className={`${sans.variable} ${heading.variable} h-full antialiased`}>
+      <body className="flex min-h-full flex-col font-sans selection:bg-primary/20 selection:text-primary">
+        {/* Floating Glass Navbar */}
+        <header className="sticky top-0 z-40 px-4 pt-3 sm:px-6">
+          <div className="glass mx-auto flex max-w-5xl items-center justify-between rounded-2xl px-5 py-3">
             <Link href="/" className="group flex items-center gap-2">
-              {/* <span className="flex h-7 w-7 items-center justify-center rounded bg-primary font-serif text-sm font-bold text-primary-foreground shadow-xs"> */}
-              {/*   R */}
-              {/* </span> */}
-              <span className="font-serif text-lg font-bold tracking-tight text-foreground transition-colors group-hover:text-primary">
+              <span className="font-heading text-lg font-bold tracking-tight text-foreground transition-colors group-hover:text-primary">
                 Ruang Buku Saya
               </span>
             </Link>
 
-            <nav className="flex items-center gap-3 text-xs font-semibold">
-              <Link href="/" className="text-muted-foreground transition-colors hover:text-primary">
+            <nav className="flex items-center gap-4 text-xs font-semibold">
+              <Link href="/" className="text-muted-foreground transition-all duration-300 hover:text-foreground">
                 Beranda
               </Link>
-              <Link href="/reviews" className="text-muted-foreground transition-colors hover:text-primary">
+              <Link href="/reviews" className="text-muted-foreground transition-all duration-300 hover:text-foreground">
                 Ulasan
               </Link>
               <Link
                 href="/editor"
-                className="rounded-md bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground shadow-xs transition-all hover:bg-primary/90 active:scale-95"
+                className="btn-shine rounded-lg bg-primary px-4 py-2 text-xs font-semibold text-primary-foreground shadow-lg shadow-primary/20 transition-all duration-300 hover:bg-primary/90 hover:shadow-primary/30 active:scale-95"
               >
-                + Tulis
+                + Tulis Ulasan
               </Link>
             </nav>
           </div>
@@ -78,21 +75,23 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <main className="flex-1">{children}</main>
 
         {/* Footer */}
-        <footer className="mt-auto border-t border-border bg-card py-6 text-xs text-muted-foreground">
-          <div className="mx-auto flex max-w-5xl flex-col items-center justify-between gap-3 px-4 sm:flex-row sm:px-6">
-            <div className="flex items-center gap-2">
-              <span className="font-serif font-bold text-foreground">Ruang Buku Saya</span>
-              <span>&middot; Ulasan &amp; Resensi Sastra</span>
+        <footer className="mt-auto px-4 pb-4 sm:px-6">
+          <div className="glass mx-auto max-w-5xl rounded-2xl px-5 py-6 text-xs text-muted-foreground">
+            <div className="flex flex-col items-center justify-between gap-4 sm:flex-row">
+              <div className="flex items-center gap-2">
+                <span className="font-heading font-bold text-foreground">Ruang Buku Saya</span>
+                <span>&middot; Ulasan &amp; Resensi Sastra</span>
+              </div>
+              <div className="flex items-center gap-5 font-medium">
+                <Link href="/" className="transition-all duration-300 hover:text-foreground">Beranda</Link>
+                <Link href="/reviews" className="transition-all duration-300 hover:text-foreground">Ulasan</Link>
+                <Link href="/editor" className="transition-all duration-300 hover:text-foreground">Tulis</Link>
+                <a href="https://x.com/ucingsunda" target="_blank" rel="noreferrer" className="transition-all duration-300 hover:text-foreground">
+                  Kontak
+                </a>
+              </div>
+              <div>&copy; {new Date().getFullYear()} Ruang Buku Saya</div>
             </div>
-            <div className="flex items-center gap-4 font-medium">
-              <Link href="/" className="transition-colors hover:text-primary">Beranda</Link>
-              <Link href="/reviews" className="transition-colors hover:text-primary">Ulasan</Link>
-              <Link href="/editor" className="transition-colors hover:text-primary">Tulis</Link>
-              <a href="https://x.com/ucingsunda" target="_blank" rel="noreferrer" className="transition-colors hover:text-primary">
-                Kontak
-              </a>
-            </div>
-            <div>&copy; {new Date().getFullYear()} Ruang Buku Saya</div>
           </div>
         </footer>
       </body>

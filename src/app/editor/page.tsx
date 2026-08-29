@@ -75,21 +75,21 @@ export default function EditorPage() {
   }
 
   return (
-    <div className="mx-auto max-w-5xl px-4 py-6 sm:px-6 sm:py-8">
-      <header className="mb-5 border-b border-border pb-3">
-        <h1 className="font-serif text-xl font-bold text-foreground sm:text-2xl">
+    <div className="mx-auto max-w-5xl px-4 py-8 sm:px-6 sm:py-12">
+      <header className="mb-6">
+        <h1 className="font-heading text-xl font-bold text-foreground sm:text-2xl">
           Tulis Ulasan
         </h1>
-        <p className="mt-0.5 text-xs text-muted-foreground">
+        <p className="mt-1 text-xs text-muted-foreground">
           Buat artikel ulasan buku baru.
         </p>
       </header>
 
       <form
         onSubmit={handleSubmit}
-        className="space-y-4 rounded-lg border border-border bg-card p-4 shadow-xs sm:p-5"
+        className="glass space-y-5 rounded-2xl p-5 sm:p-6"
       >
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid gap-4 sm:grid-cols-2">
           <div className="sm:col-span-2">
             <label htmlFor="title" className="block text-xs font-semibold text-foreground">
               Judul Ulasan
@@ -99,7 +99,7 @@ export default function EditorPage() {
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               placeholder="Judul ulasan..."
-              className="mt-1"
+              className="mt-1.5"
             />
           </div>
 
@@ -112,7 +112,7 @@ export default function EditorPage() {
               value={author}
               onChange={(e) => setAuthor(e.target.value)}
               placeholder="Nama anda"
-              className="mt-1"
+              className="mt-1.5"
             />
           </div>
 
@@ -125,7 +125,7 @@ export default function EditorPage() {
               value={category}
               onChange={(e) => setCategory(e.target.value)}
               placeholder="Sastra, Fiksi..."
-              className="mt-1"
+              className="mt-1.5"
             />
           </div>
 
@@ -138,7 +138,7 @@ export default function EditorPage() {
               value={bookTitle}
               onChange={(e) => setBookTitle(e.target.value)}
               placeholder="Judul buku yang diulas"
-              className="mt-1"
+              className="mt-1.5"
             />
           </div>
 
@@ -151,7 +151,7 @@ export default function EditorPage() {
               value={bookAuthor}
               onChange={(e) => setBookAuthor(e.target.value)}
               placeholder="Nama penulis buku"
-              className="mt-1"
+              className="mt-1.5"
             />
           </div>
 
@@ -167,7 +167,7 @@ export default function EditorPage() {
               value={rating}
               onChange={(e) => setRating(e.target.value)}
               placeholder="5"
-              className="mt-1"
+              className="mt-1.5"
             />
           </div>
 
@@ -180,13 +180,13 @@ export default function EditorPage() {
               value={excerpt}
               onChange={(e) => setExcerpt(e.target.value)}
               placeholder="Ringkasan singkat ulasan..."
-              className="mt-1"
+              className="mt-1.5"
             />
           </div>
         </div>
 
         <div>
-          <label htmlFor="content" className="mb-1 block text-xs font-semibold text-foreground">
+          <label htmlFor="content" className="mb-1.5 block text-xs font-semibold text-foreground">
             Isi Naskah
           </label>
           <Textarea
@@ -199,12 +199,12 @@ export default function EditorPage() {
           {/* ponytail: plain textarea, add rich text editor (tiptap/quill) when needed */}
         </div>
 
-        <div className="flex items-center justify-between gap-3 pt-2">
+        <div className="flex items-center justify-between gap-3 pt-1">
           <div>
             {error && <p className="text-xs font-semibold text-destructive">{error}</p>}
-            {success && <p className="text-xs font-semibold text-emerald-600">{success}</p>}
+            {success && <p className="text-xs font-semibold text-emerald-400">{success}</p>}
           </div>
-          <Button type="submit" disabled={loading} size="sm">
+          <Button type="submit" disabled={loading} size="sm" className="btn-shine shadow-lg shadow-primary/20">
             {loading ? "Menyimpan..." : "Terbitkan"}
           </Button>
         </div>
