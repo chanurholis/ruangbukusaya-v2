@@ -47,15 +47,16 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="id" className={`${sans.variable} ${heading.variable} h-full antialiased`}>
       <body className="flex min-h-full flex-col font-sans selection:bg-primary/20 selection:text-primary">
         {/* Floating Glass Navbar */}
-        <header className="sticky top-0 z-40 px-4 pt-3 sm:px-6">
-          <div className="glass mx-auto flex max-w-5xl items-center justify-between rounded-2xl px-5 py-3">
+        <header className="sticky top-0 z-40 px-3 pt-2 sm:px-5">
+          <div className="glass mx-auto flex max-w-5xl items-center justify-between rounded-xl px-4 py-2">
             <Link href="/" className="group flex items-center gap-2">
-              <span className="font-heading text-lg font-bold tracking-tight text-foreground transition-colors group-hover:text-primary">
-                Ruang Buku Saya
+              <span className="font-heading text-sm font-bold tracking-tight text-foreground transition-colors group-hover:text-primary">
+                <span className="sm:hidden">RBS</span>
+                <span className="hidden sm:inline">Ruang Buku Saya</span>
               </span>
             </Link>
 
-            <nav className="flex items-center gap-4 text-xs font-semibold">
+            <nav className="flex items-center gap-3 text-[11px] font-semibold">
               <Link href="/" className="text-muted-foreground transition-all duration-300 hover:text-foreground">
                 Beranda
               </Link>
@@ -64,7 +65,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
               </Link>
               <Link
                 href="/editor"
-                className="btn-shine rounded-lg bg-primary px-4 py-2 text-xs font-semibold text-primary-foreground shadow-lg shadow-primary/20 transition-all duration-300 hover:bg-primary/90 hover:shadow-primary/30 active:scale-95"
+                className="btn-shine rounded-md bg-primary px-3 py-1.5 text-[11px] font-semibold text-primary-foreground shadow-md shadow-primary/20 transition-all duration-300 hover:bg-primary/90 hover:shadow-primary/30 active:scale-95"
               >
                 + Tulis Ulasan
               </Link>
@@ -75,8 +76,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <main className="flex-1">{children}</main>
 
         {/* Footer */}
-        <footer className="mt-auto px-4 pb-4 sm:px-6">
-          <div className="glass mx-auto max-w-5xl rounded-2xl px-5 py-6 text-xs text-muted-foreground">
+        <footer className="mt-auto px-3 pb-3 sm:px-5">
+          <div className="glass mx-auto max-w-5xl rounded-xl px-4 py-4 text-[11px] text-muted-foreground">
             <div className="flex flex-col items-center justify-between gap-4 sm:flex-row">
               <div className="flex items-center gap-2">
                 <span className="font-heading font-bold text-foreground">Ruang Buku Saya</span>

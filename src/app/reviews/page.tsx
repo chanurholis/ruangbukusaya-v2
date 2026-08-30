@@ -46,18 +46,18 @@ export default async function ReviewsPage() {
   const reviews = await getReviews();
 
   return (
-    <div className="mx-auto max-w-5xl px-4 py-8 sm:px-6 sm:py-12">
-      <header className="mb-8">
-        <h1 className="font-heading text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
+    <div className="mx-auto max-w-5xl px-3 py-6 sm:px-5 sm:py-8">
+      <header className="mb-6">
+        <h1 className="font-heading text-lg font-bold tracking-tight text-foreground sm:text-xl">
           Arsip Ulasan Buku
         </h1>
-        <p className="mt-2 text-sm text-muted-foreground">
+        <p className="mt-1.5 text-xs text-muted-foreground">
           {reviews.length} artikel ulasan terkini
         </p>
       </header>
 
       {reviews.length === 0 ? (
-        <div className="glass rounded-2xl p-8 text-center">
+        <div className="glass rounded-xl p-6 text-center">
           <p className="text-sm text-muted-foreground">
             Belum ada ulasan.{" "}
             <Link href="/editor" className="text-primary transition-all duration-300 hover:text-primary/80">
@@ -66,7 +66,7 @@ export default async function ReviewsPage() {
           </p>
         </div>
       ) : (
-        <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {reviews.map((review) => (
             <article
               key={review.slug}
@@ -81,9 +81,9 @@ export default async function ReviewsPage() {
                 />
               </div>
 
-              <div className="flex flex-1 flex-col justify-between p-4">
+              <div className="flex flex-1 flex-col justify-between p-3">
                 <div>
-                  <div className="mb-2 flex items-center justify-between text-[11px] text-muted-foreground">
+                  <div className="mb-1.5 flex items-center justify-between text-[10px] text-muted-foreground">
                     <span className="rounded-full bg-primary/15 px-2 py-0.5 font-semibold text-primary">
                       {review.category || "Ulasan"}
                     </span>
@@ -95,17 +95,17 @@ export default async function ReviewsPage() {
                       })}
                     </time>
                   </div>
-                  <h2 className="font-heading text-base font-bold leading-snug text-foreground transition-colors duration-300 group-hover:text-primary">
+                  <h2 className="font-heading text-sm font-bold leading-snug text-foreground transition-colors duration-300 group-hover:text-primary">
                     {review.title}
                   </h2>
-                  <div className="mt-1.5">
+                  <div className="mt-1">
                     <Stars rating={review.rating} />
                   </div>
-                  <p className="mt-2 line-clamp-3 text-xs leading-relaxed text-muted-foreground">
+                  <p className="mt-1.5 line-clamp-3 text-[11px] leading-relaxed text-muted-foreground">
                     {review.excerpt}
                   </p>
                 </div>
-                <div className="mt-4 flex items-center justify-between border-t border-white/5 pt-3 text-xs font-medium text-muted-foreground">
+                <div className="mt-3 flex items-center justify-between border-t border-white/5 pt-2 text-[11px] font-medium text-muted-foreground">
                   <span>Oleh {review.author}</span>
                   <span className="font-semibold text-primary transition-all duration-300 group-hover:translate-x-0.5">
                     Baca →

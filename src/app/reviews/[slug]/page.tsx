@@ -53,7 +53,7 @@ function Stars({ rating }: { rating?: number }) {
   return (
     <div className="flex gap-0.5">
       {[1, 2, 3, 4, 5].map((i) => (
-        <span key={i} className={`text-lg ${i <= rating ? "star-filled" : "star-empty"}`}>★</span>
+        <span key={i} className={`text-sm ${i <= rating ? "star-filled" : "star-empty"}`}>★</span>
       ))}
     </div>
   );
@@ -72,24 +72,24 @@ export default async function ReviewDetailPage({
   const readTime = Math.max(1, Math.ceil(wordCount / 200));
 
   return (
-    <div className="mx-auto max-w-5xl px-4 py-8 sm:px-6 sm:py-12">
+    <div className="mx-auto max-w-5xl px-3 py-6 sm:px-5 sm:py-8">
       <Link
         href="/reviews"
-        className="mb-6 inline-flex items-center gap-1.5 text-xs font-semibold text-primary transition-all duration-300 hover:text-primary/80"
+        className="mb-4 inline-flex items-center gap-1.5 text-[11px] font-semibold text-primary transition-all duration-300 hover:text-primary/80"
       >
         ← Semua Ulasan
       </Link>
 
       {/* Article header */}
-      <header className="glass mb-8 rounded-2xl p-6 sm:p-8">
+      <header className="glass mb-6 rounded-xl p-4 sm:p-6">
         <div className="flex flex-col gap-6 sm:flex-row sm:items-start sm:justify-between">
           <div className="flex-1">
             {review.category && (
-              <span className="mb-3 inline-block rounded-full bg-primary/15 px-3 py-1 text-xs font-semibold text-primary">
+              <span className="mb-2 inline-block rounded-full bg-primary/15 px-2.5 py-0.5 text-[10px] font-semibold text-primary">
                 {review.category}
               </span>
             )}
-            <h1 className="font-heading text-2xl font-bold leading-tight text-foreground sm:text-3xl">
+            <h1 className="font-heading text-lg font-bold leading-tight text-foreground sm:text-xl">
               {review.title}
             </h1>
             {review.book_title && (
@@ -98,7 +98,7 @@ export default async function ReviewDetailPage({
                 {review.book_author && ` oleh ${review.book_author}`}
               </p>
             )}
-            <div className="mt-4 flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
+            <div className="mt-3 flex flex-wrap items-center gap-2 text-[11px] text-muted-foreground">
               <span className="font-medium text-foreground/70">{review.author}</span>
               <span>&middot;</span>
               <time dateTime={review.date}>
@@ -111,7 +111,7 @@ export default async function ReviewDetailPage({
               <span>&middot;</span>
               <span>{readTime} mnt baca</span>
             </div>
-            <div className="mt-3">
+            <div className="mt-2">
               <Stars rating={review.rating} />
             </div>
           </div>
@@ -130,7 +130,7 @@ export default async function ReviewDetailPage({
       </header>
 
       {/* Excerpt blockquote */}
-      <blockquote className="glass mb-8 rounded-xl border-l-[3px] border-primary p-5 text-sm italic text-foreground/70">
+      <blockquote className="glass mb-6 rounded-lg border-l-[3px] border-primary p-4 text-xs italic text-foreground/70">
         &ldquo;{review.excerpt}&rdquo;
       </blockquote>
 
@@ -141,15 +141,15 @@ export default async function ReviewDetailPage({
       />
 
       {/* CTA footer */}
-      <div className="mt-12">
-        <div className="glass glass-hover flex flex-col items-center justify-between gap-4 rounded-2xl p-6 text-center sm:flex-row sm:text-left">
+      <div className="mt-8">
+        <div className="glass glass-hover flex flex-col items-center justify-between gap-3 rounded-xl p-4 text-center sm:flex-row sm:text-left">
           <div>
-            <p className="font-heading text-sm font-bold text-foreground">Ruang Buku Saya</p>
-            <p className="text-xs text-muted-foreground">Catatan &amp; ulasan literatur.</p>
+            <p className="font-heading text-xs font-bold text-foreground">Ruang Buku Saya</p>
+            <p className="text-[11px] text-muted-foreground">Catatan &amp; ulasan literatur.</p>
           </div>
           <Link
             href="/reviews"
-            className="btn-shine rounded-lg bg-primary px-5 py-2 text-xs font-semibold text-primary-foreground shadow-lg shadow-primary/20 transition-all duration-300 hover:bg-primary/90"
+            className="btn-shine rounded-md bg-primary px-4 py-1.5 text-[11px] font-semibold text-primary-foreground shadow-md shadow-primary/20 transition-all duration-300 hover:bg-primary/90"
           >
             Lihat Ulasan Lainnya
           </Link>
