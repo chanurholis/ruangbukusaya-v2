@@ -2,7 +2,7 @@
 
 import { Share } from "lucide-react";
 
-export function ShareButton({ title }: { title: string }) {
+export function ShareButton({ title, variant = "circle" }: { title: string; variant?: "circle" | "pill" }) {
   async function share() {
     const url = location.href;
     if (navigator.share) {
@@ -13,6 +13,18 @@ export function ShareButton({ title }: { title: string }) {
     alert("Tautan disalin.");
   }
 
+  if (variant === "pill") {
+    return (
+      <button
+        type="button"
+        onClick={share}
+        className="flex h-10 w-full items-center justify-center gap-2 rounded-full border border-border bg-background text-sm font-semibold transition-colors hover:bg-muted"
+      >
+        <Share className="size-4" aria-hidden />
+        Bagikan ulasan
+      </button>
+    );
+  }
   return (
     <button type="button" onClick={share} className="btn-circle" aria-label="Bagikan">
       <Share className="size-5" aria-hidden />

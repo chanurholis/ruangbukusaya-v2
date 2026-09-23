@@ -6,6 +6,9 @@ export type Review = {
   excerpt: string;
   content: string;
   author: string;
+  user_id?: string | null;
+  author_avatar?: string | null; // join dari tabel user
+  author_username?: string | null;
   book_title?: string;
   book_author?: string;
   rating?: number;

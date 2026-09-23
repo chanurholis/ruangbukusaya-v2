@@ -2,7 +2,8 @@ import type { Metadata, Viewport } from "next";
 import { Inter, Lora } from "next/font/google";
 import { GoogleAnalytics } from "@next/third-parties/google";
 import { SITE_URL, SITE_NAME, SITE_DESCRIPTION } from "@/lib/constants";
-import { TabBar } from "@/components/tab-bar";
+import { Toaster } from "sonner";
+import { TabBar, TopNav } from "@/components/tab-bar";
 import "./globals.css";
 
 const sans = Inter({
@@ -51,10 +52,11 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="id" className={`${sans.variable} ${serif.variable} h-full antialiased`}>
       <body className="flex min-h-full flex-col font-sans selection:bg-secondary">
+        <TopNav />
         <main className="flex-1">{children}</main>
 
-        {/* pb clears the floating tab bar */}
-        <footer className="mx-auto w-full max-w-2xl px-4 pb-32 pt-10 text-[13px] text-muted-foreground">
+        {/* pb clears the floating tab bar (mobile only) */}
+        <footer className="site-container pb-32 pt-10 text-center text-[13px] text-muted-foreground md:pb-10">
           &copy; {new Date().getFullYear()} Ruang Buku Saya &middot;{" "}
           <a href="https://x.com/ucingsunda" target="_blank" rel="noreferrer" className="hover:text-foreground">
             Kontak
@@ -62,6 +64,14 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         </footer>
 
         <TabBar />
+        <Toaster
+          position="top-center"
+          richColors
+          closeButton
+          offset={{ top: 72 }}
+          mobileOffset={{ top: 16 }}
+          toastOptions={{ className: "font-sans" }}
+        />
       </body>
       {process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID && (
         <GoogleAnalytics gaId={process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID} />

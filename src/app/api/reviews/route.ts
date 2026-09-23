@@ -1,47 +1,71 @@
 import { NextRequest, NextResponse } from "next/server";
-import { supabase } from "@/lib/supabase";
+import { revalidatePath } from "next/cache";
+import { db } from "@/lib/db";
+import { getUser } from "@/lib/auth";
+import { parseReview, slugify } from "@/lib/reviews";
+import { isValid } from "@/lib/validation";
+import { jakartaNow } from "@/lib/utils";
 
 export async function POST(request: NextRequest) {
-  if (!supabase) {
+  if (!db) {
     return NextResponse.json(
-      { success: false, message: "Supabase belum dikonfigurasi." },
+      { success: false, message: "Database belum dikonfigurasi." },
       { status: 503 }
     );
   }
 
-  try {
-    const body = await request.json();
+  const user = await getUser();
+  if (!user) {
+    return NextResponse.json(
+      { success: false, message: "Silakan masuk terlebih dahulu." },
+      { status: 401 }
+    );
+  }
 
-    if (!body.title || !body.slug || !body.content?.replace(/<[^>]*>/g, "").trim()) {
+  try {
+    const { input, errors } = parseReview(await request.json());
+    if (!isValid(errors)) {
       return NextResponse.json(
-        { success: false, message: "Judul, slug, dan konten wajib diisi." },
+        { success: false, message: "Periksa kembali isian yang ditandai.", errors },
         { status: 400 }
       );
     }
 
-    const { error } = await supabase.from("reviews").insert({
-      slug: body.slug,
-      title: body.title,
-      date: body.date,
-      excerpt: body.excerpt,
-      content: body.content,
-      author: body.author || "CN",
-      book_title: body.book_title || null,
-      book_author: body.book_author || null,
-      rating: body.rating || null,
-      category: body.category || null,
-    });
+    const base = slugify(input.title);
+    const values = [
+      input.title,
+      jakartaNow(),
+      input.excerpt,
+      input.content,
+      user.name,
+      user.id,
+      input.book_title || null,
+      input.book_author || null,
+      input.category || "Ulasan",
+    ];
 
-    if (error) {
-      console.error("Supabase insert error:", error);
-      return NextResponse.json(
-        { success: false, message: error.message },
-        { status: 500 }
+    // Slug bentrok dengan ulasan lain → tambah sufiks acak, sekali coba ulang
+    let slug = "";
+    for (const candidate of [base, `${base}-${Date.now().toString(36)}`]) {
+      const { rowCount } = await db.query(
+        `insert into reviews (slug, title, date, excerpt, content, author, user_id, book_title, book_author, category)
+         values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+         on conflict (slug) do nothing`,
+        [candidate, ...values]
       );
+      if (rowCount) {
+        slug = candidate;
+        break;
+      }
     }
 
+    if (!slug) throw new Error(`slug bentrok: ${base}`);
+
+    revalidatePath("/");
+    revalidatePath("/reviews");
+
     return NextResponse.json(
-      { success: true, message: "Ulasan berhasil diterbitkan!" },
+      { success: true, message: "Ulasan berhasil diterbitkan!", slug },
       { status: 201 }
     );
   } catch (err) {
