@@ -1,8 +1,11 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { BookOpen, ChevronLeft } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { SITE_URL, SITE_NAME } from "@/lib/constants";
-import { BookCover } from "@/components/book-cover";
+import { formatDate } from "@/lib/utils";
+import { Rating } from "@/components/review-item";
+import { ShareButton } from "@/components/share-button";
 import type { Review } from "@/types/review";
 import type { Metadata } from "next";
 
@@ -48,17 +51,6 @@ export async function generateMetadata({
   };
 }
 
-function Stars({ rating }: { rating?: number }) {
-  if (!rating) return null;
-  return (
-    <div className="flex gap-0.5">
-      {[1, 2, 3, 4, 5].map((i) => (
-        <span key={i} className={`text-sm ${i <= rating ? "star-filled" : "star-empty"}`}>★</span>
-      ))}
-    </div>
-  );
-}
-
 export default async function ReviewDetailPage({
   params,
 }: {
@@ -70,90 +62,65 @@ export default async function ReviewDetailPage({
 
   const wordCount = review.content.replace(/<[^>]*>/g, "").trim().split(/\s+/).length;
   const readTime = Math.max(1, Math.ceil(wordCount / 200));
+  const initials = review.author
+    .split(/\s+/)
+    .map((w) => w[0])
+    .join("")
+    .slice(0, 2)
+    .toUpperCase();
 
   return (
-    <div className="mx-auto max-w-5xl px-3 py-6 sm:px-5 sm:py-8">
-      <Link
-        href="/reviews"
-        className="mb-4 inline-flex items-center gap-1.5 text-[11px] font-semibold text-primary transition-all duration-300 hover:text-primary/80"
-      >
-        ← Semua Ulasan
-      </Link>
+    <div className="mx-auto max-w-2xl px-4">
+      <div className="flex items-center justify-between pt-4">
+        <Link href="/reviews" className="btn-circle" aria-label="Kembali ke semua ulasan">
+          <ChevronLeft className="size-6" aria-hidden />
+        </Link>
+        <ShareButton title={review.title} />
+      </div>
 
-      {/* Article header */}
-      <header className="glass mb-6 rounded-xl p-4 sm:p-6">
-        <div className="flex flex-col gap-6 sm:flex-row sm:items-start sm:justify-between">
-          <div className="flex-1">
-            {review.category && (
-              <span className="mb-2 inline-block rounded-full bg-primary/15 px-2.5 py-0.5 text-[10px] font-semibold text-primary">
-                {review.category}
-              </span>
-            )}
-            <h1 className="font-heading text-lg font-bold leading-tight text-foreground sm:text-xl">
-              {review.title}
-            </h1>
-            {review.book_title && (
-              <p className="mt-2 text-sm italic text-muted-foreground">
-                Buku: <strong className="not-italic text-foreground/80">{review.book_title}</strong>
-                {review.book_author && ` oleh ${review.book_author}`}
-              </p>
-            )}
-            <div className="mt-3 flex flex-wrap items-center gap-2 text-[11px] text-muted-foreground">
-              <span className="font-medium text-foreground/70">{review.author}</span>
-              <span>&middot;</span>
-              <time dateTime={review.date}>
-                {new Date(review.date).toLocaleDateString("id-ID", {
-                  year: "numeric",
-                  month: "long",
-                  day: "numeric",
-                })}
-              </time>
-              <span>&middot;</span>
-              <span>{readTime} mnt baca</span>
-            </div>
-            <div className="mt-2">
-              <Stars rating={review.rating} />
-            </div>
-          </div>
+      <header className="pt-8">
+        <p className="kicker">{review.category || "Ulasan Buku"}</p>
+        <h1 className="mt-2 text-[30px] font-extrabold leading-[1.15] tracking-tight sm:text-4xl">
+          {review.title}
+        </h1>
+        <p className="mt-3 text-lg leading-relaxed text-muted-foreground">{review.excerpt}</p>
+        {review.book_title && (
+          <p className="mt-4 flex items-start gap-2 text-[15px] text-muted-foreground">
+            <BookOpen className="mt-0.5 size-4 shrink-0" aria-hidden />
+            <span>
+              <em className="text-foreground/80">{review.book_title}</em>
+              {review.book_author && ` · ${review.book_author}`}
+            </span>
+          </p>
+        )}
 
-          {/* Book cover */}
-          <div className="hidden sm:block">
-            <BookCover
-              src={review.cover_image}
-              title={review.book_title || review.title}
-              author={review.book_author}
-              size="md"
-              className="shadow-xl shadow-primary/10"
-            />
+        <div className="mt-6 flex items-center gap-3 border-b border-border pb-5">
+          <span
+            className="flex size-10 shrink-0 items-center justify-center rounded-full bg-secondary text-sm font-bold text-secondary-foreground"
+            aria-hidden
+          >
+            {initials}
+          </span>
+          <div className="kicker min-w-0 flex-1 font-medium leading-snug">
+            <p className="text-foreground/80">{review.author}</p>
+            <p>
+              <time dateTime={review.date}>{formatDate(review.date, true)}</time> · {readTime} mnt baca
+            </p>
           </div>
+          {review.rating && (
+            <span className="rounded-full bg-muted px-4 py-2 text-[15px] font-semibold">
+              <Rating value={review.rating} />
+            </span>
+          )}
         </div>
       </header>
 
-      {/* Excerpt blockquote */}
-      <blockquote className="glass mb-6 rounded-lg border-l-[3px] border-primary p-4 text-xs italic text-foreground/70">
-        &ldquo;{review.excerpt}&rdquo;
-      </blockquote>
+      <article className="prose pt-6" dangerouslySetInnerHTML={{ __html: review.content }} />
 
-      {/* Article body */}
-      <article
-        className="prose max-w-none"
-        dangerouslySetInnerHTML={{ __html: review.content }}
-      />
-
-      {/* CTA footer */}
-      <div className="mt-8">
-        <div className="glass glass-hover flex flex-col items-center justify-between gap-3 rounded-xl p-4 text-center sm:flex-row sm:text-left">
-          <div>
-            <p className="font-heading text-xs font-bold text-foreground">Ruang Buku Saya</p>
-            <p className="text-[11px] text-muted-foreground">Catatan &amp; ulasan literatur.</p>
-          </div>
-          <Link
-            href="/reviews"
-            className="btn-shine rounded-md bg-primary px-4 py-1.5 text-[11px] font-semibold text-primary-foreground shadow-md shadow-primary/20 transition-all duration-300 hover:bg-primary/90"
-          >
-            Lihat Ulasan Lainnya
-          </Link>
-        </div>
+      <div className="mt-6 flex justify-center border-t border-border pt-8">
+        <Link href="/reviews" className="btn-pill">
+          Lihat ulasan lainnya
+        </Link>
       </div>
     </div>
   );

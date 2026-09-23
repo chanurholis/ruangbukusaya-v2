@@ -1,0 +1,15 @@
+{
+  "browser": {
+    "browserName": "chromium",
+    "launchOptions": {
+      "executablePath": "/Applications/Brave Browser.app/Contents/MacOS/Brave Browser"
+    },
+    "contextOptions": {
+      "viewport": { "width": 393, "height": 852 },
+      "deviceScaleFactor": 3,
+      "isMobile": true,
+      "hasTouch": true,
+      "locale": "id-ID"
+    }
+  }
+}

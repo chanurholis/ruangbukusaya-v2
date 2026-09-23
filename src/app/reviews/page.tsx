@@ -1,9 +1,9 @@
 import Link from "next/link";
-import { supabase } from "@/lib/supabase";
-import { BookCover } from "@/components/book-cover";
-import type { Review } from "@/types/review";
-import { SITE_URL, SITE_NAME } from "@/lib/constants";
 import type { Metadata } from "next";
+import { supabase } from "@/lib/supabase";
+import { SITE_URL, SITE_NAME } from "@/lib/constants";
+import { ReviewItem } from "@/components/review-item";
+import type { Review } from "@/types/review";
 
 export const revalidate = 60;
 
@@ -31,91 +31,26 @@ async function getReviews(): Promise<Review[]> {
   return data ?? [];
 }
 
-function Stars({ rating }: { rating?: number }) {
-  if (!rating) return null;
-  return (
-    <div className="flex gap-0.5 text-xs">
-      {[1, 2, 3, 4, 5].map((i) => (
-        <span key={i} className={i <= rating ? "star-filled" : "star-empty"}>★</span>
-      ))}
-    </div>
-  );
-}
-
 export default async function ReviewsPage() {
   const reviews = await getReviews();
 
   return (
-    <div className="mx-auto max-w-5xl px-3 py-6 sm:px-5 sm:py-8">
-      <header className="mb-6">
-        <h1 className="font-heading text-lg font-bold tracking-tight text-foreground sm:text-xl">
-          Arsip Ulasan Buku
-        </h1>
-        <p className="mt-1.5 text-xs text-muted-foreground">
-          {reviews.length} artikel ulasan terkini
-        </p>
+    <div className="mx-auto max-w-2xl px-4 pt-10">
+      <header className="border-b border-border pb-6">
+        <p className="kicker">{reviews.length} ulasan</p>
+        <h1 className="mt-2 text-[32px] font-extrabold leading-tight tracking-tight">{pageTitle}</h1>
+        <p className="mt-2 text-[17px] leading-relaxed text-muted-foreground">{pageDesc}</p>
       </header>
 
       {reviews.length === 0 ? (
-        <div className="glass rounded-xl p-6 text-center">
-          <p className="text-sm text-muted-foreground">
-            Belum ada ulasan.{" "}
-            <Link href="/editor" className="text-primary transition-all duration-300 hover:text-primary/80">
-              Tulis ulasan pertama →
-            </Link>
-          </p>
+        <div className="py-12 text-center">
+          <p className="text-muted-foreground">Belum ada ulasan.</p>
+          <Link href="/editor" className="btn-pill mt-5">
+            Tulis ulasan pertama
+          </Link>
         </div>
       ) : (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {reviews.map((review) => (
-            <article
-              key={review.slug}
-              className="glass glass-hover group relative flex flex-col justify-between overflow-hidden rounded-xl"
-            >
-              {/* Cover area */}
-              <div className="overflow-hidden">
-                <BookCover
-                  src={review.cover_image}
-                  title={review.book_title || review.title}
-                  size="sm"
-                />
-              </div>
-
-              <div className="flex flex-1 flex-col justify-between p-3">
-                <div>
-                  <div className="mb-1.5 flex items-center justify-between text-[10px] text-muted-foreground">
-                    <span className="rounded-full bg-primary/15 px-2 py-0.5 font-semibold text-primary">
-                      {review.category || "Ulasan"}
-                    </span>
-                    <time>
-                      {new Date(review.date).toLocaleDateString("id-ID", {
-                        year: "numeric",
-                        month: "short",
-                        day: "numeric",
-                      })}
-                    </time>
-                  </div>
-                  <h2 className="font-heading text-sm font-bold leading-snug text-foreground transition-colors duration-300 group-hover:text-primary">
-                    {review.title}
-                  </h2>
-                  <div className="mt-1">
-                    <Stars rating={review.rating} />
-                  </div>
-                  <p className="mt-1.5 line-clamp-3 text-[11px] leading-relaxed text-muted-foreground">
-                    {review.excerpt}
-                  </p>
-                </div>
-                <div className="mt-3 flex items-center justify-between border-t border-white/5 pt-2 text-[11px] font-medium text-muted-foreground">
-                  <span>Oleh {review.author}</span>
-                  <span className="font-semibold text-primary transition-all duration-300 group-hover:translate-x-0.5">
-                    Baca →
-                  </span>
-                </div>
-              </div>
-              <Link href={`/reviews/${review.slug}`} className="absolute inset-0" aria-label={review.title} />
-            </article>
-          ))}
-        </div>
+        reviews.map((review) => <ReviewItem key={review.slug} review={review} />)
       )}
     </div>
   );
