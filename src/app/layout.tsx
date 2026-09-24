@@ -58,7 +58,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         {/* pb clears the floating tab bar (mobile only) */}
         <footer className="site-container pb-32 pt-10 text-center text-[13px] text-muted-foreground md:pb-10">
           &copy; {new Date().getFullYear()} Ruang Buku Saya &middot;{" "}
-          <a href="https://x.com/ucingsunda" target="_blank" rel="noreferrer" className="hover:text-foreground">
+          <a href="https://instagram.com/ruangbukusaya" target="_blank" rel="noreferrer" className="hover:text-foreground">
             Kontak
           </a>
         </footer>

@@ -41,6 +41,8 @@ create table if not exists reviews (
   category text,
   created_at timestamptz default now()
 );
+-- Tabel reviews dari v1 (Supabase) belum punya kolom ini
+alter table reviews add column if not exists user_id text references "user" ("id") on delete set null;
 
 -- Tracker bacaan: buku di rak pengguna + catatan tiap sesi membaca
 create table if not exists readings (
@@ -67,3 +69,15 @@ create table if not exists reading_logs (
   created_at timestamptz default now()
 );
 create index if not exists reading_logs_user_date_idx on reading_logs (user_id, date desc);
+
+-- Supabase membuka tabel di schema public lewat REST API (anon key). Aplikasi konek langsung
+-- sebagai pemilik tabel (lolos RLS), jadi RLS tanpa policy = tertutup untuk API publik.
+alter table "user" enable row level security;
+alter table "session" enable row level security;
+alter table "account" enable row level security;
+alter table "verification" enable row level security;
+alter table reviews enable row level security;
+alter table readings enable row level security;
+alter table reading_logs enable row level security;
+-- Policy v1: siapa pun bisa insert ulasan lewat API
+drop policy if exists "Public insert" on reviews;
