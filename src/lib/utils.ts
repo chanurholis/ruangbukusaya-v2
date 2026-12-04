@@ -5,11 +5,20 @@ export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs))
 }
 
-/** `date` is the reviews.date text column ("YYYY-MM-DD HH:mm"). */
+const STAMP = /^(\d{4}-\d{2}-\d{2})(?:[ T](\d{2}:\d{2}))?/
+
+/** `date` is the reviews.date text column ("YYYY-MM-DD HH:mm", Jakarta). Parsed by hand so the server's timezone never shifts it. */
 export function formatDate(date: string, withTime = false) {
-  const d = new Date(date)
-  const day = d.toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" })
-  return withTime ? `${day}, ${d.toTimeString().slice(0, 5)}` : day
+  const m = STAMP.exec(date)
+  if (!m) return date
+  const day = formatDay(m[1])
+  return withTime && m[2] ? `${day}, ${m[2]}` : day
+}
+
+/** reviews.date ("YYYY-MM-DD HH:mm", Jakarta) → ISO 8601 with offset, for metadata, JSON-LD and the sitemap. */
+export function jakartaIso(date: string) {
+  const m = STAMP.exec(date)
+  return m ? `${m[1]}T${m[2] ?? "00:00"}:00+07:00` : undefined
 }
 
 /** Waktu sekarang di Jakarta, "YYYY-MM-DD HH:mm" (format kolom reviews.date). */
@@ -27,3 +36,6 @@ export function formatDay(day: string, withWeekday = false) {
     ...(withWeekday && { weekday: "long" }),
   })
 }
+
+/** Lama baca dari jumlah kata (±200 kata per menit). */
+export const readMinutes = (words: number) => Math.max(1, Math.ceil(words / 200))

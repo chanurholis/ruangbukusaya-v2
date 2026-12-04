@@ -8,16 +8,35 @@ import { getReadingStats, getReadings, today as getToday } from "@/lib/reading";
 import { Avatar } from "@/components/avatar";
 import { BookCard, Heatmap, StreakCard, relativeDay } from "@/components/reading";
 import { ReviewList } from "@/components/review-item";
-import { SITE_NAME } from "@/lib/constants";
+import { JsonLd } from "@/components/json-ld";
+import { OG_BASE, OG_IMAGE, SITE_NAME } from "@/lib/constants";
+import { profileLd } from "@/lib/seo";
 
 export const revalidate = 60;
 
-type PublicUser = { id: string; name: string; avatar: string | null; status: string | null; status_updated_at: Date | null; createdAt: Date };
+// Dirender saat pertama dibuka lalu di-cache (ISR); lihat reviews/[slug]/page.tsx
+export function generateStaticParams() {
+  return [];
+}
+
+type PublicUser = {
+  id: string;
+  name: string;
+  username: string;
+  avatar: string | null;
+  status: string | null;
+  status_updated_at: Date | null;
+  createdAt: Date;
+  journal_public: boolean;
+  review_count: number;
+};
 
 const getProfile = cache(async (username: string) => {
   if (!db) return null;
   const { rows } = await db.query<PublicUser>(
-    `select id, name, avatar, status, status_updated_at, "createdAt" from "user" where username = $1`,
+    `select id, name, username, avatar, status, status_updated_at, "createdAt", journal_public,
+            (select count(*) from reviews where user_id = u.id)::int as review_count
+       from "user" u where username = $1`,
     [username]
   );
   return rows[0] ?? null;
@@ -25,10 +44,17 @@ const getProfile = cache(async (username: string) => {
 
 export async function generateMetadata({ params }: { params: Promise<{ username: string }> }): Promise<Metadata> {
   const user = await getProfile((await params).username);
-  if (!user) return { title: "Profil tidak ditemukan" };
+  if (!user) return { title: "Profil tidak ditemukan", robots: { index: false } };
+  const url = `/author/${user.username}`;
+  const title = `${user.name} — Profil Pembaca`;
+  const description = user.status ?? `Ulasan buku dan jurnal bacaan ${user.name} di ${SITE_NAME}.`;
   return {
-    title: user.name,
-    description: user.status ?? `Ulasan buku dan jurnal bacaan ${user.name} di ${SITE_NAME}.`,
+    title,
+    description,
+    alternates: { canonical: url },
+    // Profil tanpa ulasan terlalu tipis untuk mesin pencari
+    robots: user.review_count ? undefined : { index: false, follow: true },
+    openGraph: { ...OG_BASE, type: "profile", title, description, url, username: user.username, images: [OG_IMAGE] },
   };
 }
 
@@ -46,8 +72,9 @@ export default async function PublicProfilePage({ params }: { params: Promise<{ 
   if (!user) notFound();
 
   const today = getToday();
-  const [readings, reviews] = await Promise.all([getReadings(user.id), getUserReviews(user.id)]);
-  const stats = await getReadingStats(user.id, readings);
+  const journal = user.journal_public;
+  const [readings, reviews] = await Promise.all([journal ? getReadings(user.id) : [], getUserReviews(user.id)]);
+  const stats = journal ? await getReadingStats(user.id, readings) : null;
   const current = readings.filter((r) => r.status === "reading");
   const firstName = user.name.split(" ")[0];
   const statusDay = user.status_updated_at
@@ -57,12 +84,17 @@ export default async function PublicProfilePage({ params }: { params: Promise<{ 
 
   const facts = [
     { icon: PenLine, value: reviews.length, label: "ulasan" },
-    { icon: BookCheck, value: readings.filter((r) => r.status === "finished").length, label: "buku selesai" },
-    { icon: CalendarDays, value: stats.daysThisYear, label: "hari membaca tahun ini" },
+    ...(stats
+      ? [
+          { icon: BookCheck, value: readings.filter((r) => r.status === "finished").length, label: "buku selesai" },
+          { icon: CalendarDays, value: stats.daysThisYear, label: "hari membaca tahun ini" },
+        ]
+      : []),
   ];
 
   return (
     <div className="site-container pt-8 md:pt-12">
+      <JsonLd data={profileLd(user)} />
       <header className="flex flex-col gap-5 border-b border-border pb-6 sm:flex-row sm:items-start md:gap-7 md:pb-8">
         <Avatar name={user.name} emoji={user.avatar} className="size-20 text-4xl shadow-lg shadow-primary/15 md:size-24 md:text-5xl" />
         <div className="min-w-0 flex-1">
@@ -94,27 +126,37 @@ export default async function PublicProfilePage({ params }: { params: Promise<{ 
         </div>
       </header>
 
-      <div className="mt-6 flex flex-col gap-10 md:mt-8 lg:grid lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start lg:gap-12">
-        <aside className="flex flex-col gap-4 lg:sticky lg:top-24 lg:order-2">
-          <StreakCard stats={stats} />
-          <Heatmap cells={stats.heatmap} />
-        </aside>
+      <div
+        className={
+          stats
+            ? "mt-6 flex flex-col gap-10 md:mt-8 lg:grid lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start lg:gap-12"
+            : "mt-6 md:mt-8 md:max-w-3xl"
+        }
+      >
+        {stats && (
+          <aside className="flex flex-col gap-4 lg:sticky lg:top-24 lg:order-2">
+            <StreakCard stats={stats} />
+            <Heatmap cells={stats.heatmap} />
+          </aside>
+        )}
 
         <div className="flex flex-col gap-10 lg:order-1">
-          <section className="space-y-4">
-            <SectionTitle count={current.length}>Sedang membaca</SectionTitle>
-            {current.length > 0 ? (
-              <div className="grid gap-3 md:grid-cols-2">
-                {current.map((r) => (
-                  <BookCard key={r.id} reading={r} today={today} />
-                ))}
-              </div>
-            ) : (
-              <p className="rounded-2xl border border-dashed border-border p-5 text-sm text-muted-foreground">
-                {firstName} belum mencatat buku yang sedang dibaca.
-              </p>
-            )}
-          </section>
+          {stats && (
+            <section className="space-y-4">
+              <SectionTitle count={current.length}>Sedang membaca</SectionTitle>
+              {current.length > 0 ? (
+                <div className="grid gap-3 md:grid-cols-2">
+                  {current.map((r) => (
+                    <BookCard key={r.id} reading={r} today={today} />
+                  ))}
+                </div>
+              ) : (
+                <p className="rounded-2xl border border-dashed border-border p-5 text-sm text-muted-foreground">
+                  {firstName} belum mencatat buku yang sedang dibaca.
+                </p>
+              )}
+            </section>
+          )}
 
           <section>
             <SectionTitle count={reviews.length}>Ulasan terbaru</SectionTitle>

@@ -1,69 +1,78 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { BookOpen, ChevronLeft } from "lucide-react";
-import { db } from "@/lib/db";
-import { SITE_URL, SITE_NAME } from "@/lib/constants";
-import { formatDate } from "@/lib/utils";
-import { Rating } from "@/components/review-item";
+import { OG_BASE } from "@/lib/constants";
+import { formatDate, jakartaIso, readMinutes } from "@/lib/utils";
+import { getRelatedReviews, getReview, plainText } from "@/lib/reviews";
+import { absolute, breadcrumbLd, reviewLd, toIso } from "@/lib/seo";
+import { Rating, ReviewList } from "@/components/review-item";
 import { ShareButton } from "@/components/share-button";
 import { Avatar } from "@/components/avatar";
-import type { Review } from "@/types/review";
+import { JsonLd } from "@/components/json-ld";
 import type { Metadata } from "next";
 
 export const revalidate = 60;
 
-async function getReview(slug: string): Promise<Review | null> {
-  if (!db) return null;
-  const { rows } = await db.query<Review>(
-    `select r.*, u.avatar as author_avatar, u.username as author_username from reviews r left join "user" u on u.id = r.user_id where r.slug = $1`,
-    [slug]
-  );
-  return rows[0] ?? null;
+// Tanpa daftar slug saat build; tiap ulasan dirender saat pertama dibuka lalu di-cache (ISR).
+// Tanpa fungsi ini Next memperlakukan rute dinamis sebagai render-per-request dan `revalidate` tidak berlaku.
+export function generateStaticParams() {
+  return [];
 }
 
-export async function generateMetadata({
-  params,
-}: {
-  params: Promise<{ slug: string }>;
-}): Promise<Metadata> {
+type Props = { params: Promise<{ slug: string }> };
+
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
   const review = await getReview(slug);
-  if (!review) return { title: "Tidak ditemukan" };
-  const url = `${SITE_URL}/reviews/${slug}`;
+  if (!review) return { title: "Tidak ditemukan", robots: { index: false } };
+  const url = `/reviews/${slug}`;
+  const title = review.book_title && !review.title.toLowerCase().includes(review.book_title.toLowerCase())
+    ? `${review.title} (Ulasan ${review.book_title})`
+    : review.title;
   return {
-    title: review.title,
+    title,
     description: review.excerpt,
     alternates: { canonical: url },
+    authors: [{ name: review.author, url: review.author_username ? `/author/${review.author_username}` : undefined }],
+    keywords: [review.book_title, review.book_author, review.category, "ulasan buku", "resensi"].filter((k): k is string => !!k),
     openGraph: {
+      ...OG_BASE,
       type: "article",
       title: review.title,
       description: review.excerpt,
       url,
-      siteName: SITE_NAME,
-      publishedTime: review.date,
-      authors: [review.author],
-    },
-    twitter: {
-      card: "summary_large_image",
-      title: review.title,
-      description: review.excerpt,
+      publishedTime: jakartaIso(review.date),
+      modifiedTime: toIso(review.updated_at),
+      authors: [review.author_username ? absolute(`/author/${review.author_username}`) : review.author],
+      section: review.category ?? undefined,
     },
   };
 }
 
-export default async function ReviewDetailPage({
-  params,
-}: {
-  params: Promise<{ slug: string }>;
-}) {
+export default async function ReviewDetailPage({ params }: Props) {
   const { slug } = await params;
   const review = await getReview(slug);
   if (!review) notFound();
 
-  const wordCount = review.content.replace(/<[^>]*>/g, "").trim().split(/\s+/).length;
-  const readTime = Math.max(1, Math.ceil(wordCount / 200));
+  const wordCount = plainText(review.content).split(" ").filter(Boolean).length;
+  const readTime = readMinutes(wordCount);
+  const related = await getRelatedReviews(review);
+  const category = review.category || "Ulasan Buku";
+
   return (
     <div className="site-container">
+      <JsonLd
+        data={[
+          reviewLd(review, wordCount),
+          breadcrumbLd([
+            { name: "Beranda", path: "/" },
+            { name: "Ulasan", path: "/reviews" },
+            ...(review.category ? [{ name: review.category, path: `/reviews?category=${encodeURIComponent(review.category)}` }] : []),
+            { name: review.title, path: `/reviews/${review.slug}` },
+          ]),
+        ]}
+      />
+
       {/* Mobile & tablet: tombol bulat; desktop: tautan teks + kartu samping */}
       <div className="flex items-center justify-between pt-4 md:pt-8 lg:hidden">
         <Link href="/reviews" className="btn-circle" aria-label="Kembali ke semua ulasan">
@@ -71,16 +80,37 @@ export default async function ReviewDetailPage({
         </Link>
         <ShareButton title={review.title} />
       </div>
-      <Link
-        href="/reviews"
-        className="hidden items-center gap-1 pt-10 text-sm font-medium text-muted-foreground hover:text-foreground lg:inline-flex"
-      >
-        <ChevronLeft className="size-4" aria-hidden />
-        Semua ulasan
-      </Link>
+      <nav aria-label="Breadcrumb" className="hidden pt-10 text-sm font-medium text-muted-foreground lg:block">
+        <ol className="flex items-center gap-1.5">
+          <li>
+            <Link href="/reviews" className="inline-flex items-center gap-1 hover:text-foreground">
+              <ChevronLeft className="size-4" aria-hidden />
+              Semua ulasan
+            </Link>
+          </li>
+          {review.category && (
+            <>
+              <li aria-hidden>/</li>
+              <li>
+                <Link href={`/reviews?category=${encodeURIComponent(review.category)}`} className="hover:text-foreground">
+                  {review.category}
+                </Link>
+              </li>
+            </>
+          )}
+        </ol>
+      </nav>
 
       <header className="max-w-3xl pt-5 md:pt-8 lg:pt-6">
-        <p className="kicker text-primary">{review.category || "Ulasan Buku"}</p>
+        <p className="kicker text-primary">
+          {review.category ? (
+            <Link href={`/reviews?category=${encodeURIComponent(review.category)}`} className="hover:underline">
+              {category}
+            </Link>
+          ) : (
+            category
+          )}
+        </p>
         <h1 className="mt-2 text-2xl font-extrabold leading-tight tracking-tight md:text-4xl lg:text-[44px] lg:leading-[1.1]">
           {review.title}
         </h1>
@@ -114,14 +144,14 @@ export default async function ReviewDetailPage({
             )}
             <div className="kicker min-w-0 flex-1 font-medium leading-snug">
               {review.author_username ? (
-                <Link href={`/author/${review.author_username}`} className="text-foreground/80 hover:text-primary hover:underline">
+                <Link href={`/author/${review.author_username}`} rel="author" className="text-foreground/80 hover:text-primary hover:underline">
                   {review.author}
                 </Link>
               ) : (
                 <p className="text-foreground/80">{review.author}</p>
               )}
               <p>
-                <time dateTime={review.date}>{formatDate(review.date, true)}</time>
+                <time dateTime={jakartaIso(review.date)}>{formatDate(review.date, true)}</time>
                 <span className="lg:hidden"> · </span>
                 <span className="lg:block">{readTime} mnt baca</span>
               </p>
@@ -149,6 +179,21 @@ export default async function ReviewDetailPage({
 
         <div className="lg:col-start-1 lg:row-start-1">
           <article className="prose max-w-2xl pt-6 lg:pt-0" dangerouslySetInnerHTML={{ __html: review.content }} />
+
+          {review.updated_at && (
+            <p className="kicker mt-6 font-medium">
+              Diperbarui <time dateTime={toIso(review.updated_at)}>{formatDate(new Date(review.updated_at).toLocaleString("sv-SE", { timeZone: "Asia/Jakarta" }))}</time>
+            </p>
+          )}
+
+          {related.length > 0 && (
+            <section className="mt-10 border-t border-border pt-8" aria-labelledby="baca-juga">
+              <h2 id="baca-juga" className="text-lg font-extrabold tracking-tight md:text-xl">
+                Baca juga
+              </h2>
+              <ReviewList reviews={related} grid={false} headingLevel="h3" />
+            </section>
+          )}
 
           <div className="mt-6 flex justify-center border-t border-border pt-8 lg:mt-10 lg:justify-start">
             <Link href="/reviews" className="btn-pill">

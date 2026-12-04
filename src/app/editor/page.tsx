@@ -6,9 +6,18 @@ import { EditorForm } from "./editor-form";
 
 export const metadata: Metadata = { title: "Tulis ulasan", robots: { index: false } };
 
-export default async function EditorPage() {
-  const user = await getUser();
-  if (!user) redirect("/login?next=/editor");
+type Props = { searchParams: Promise<{ judul?: string; penulis?: string }> };
 
-  return <EditorForm authorName={user.name} categories={await getCategories()} />;
+export default async function EditorPage({ searchParams }: Props) {
+  const { judul, penulis } = await searchParams;
+  const user = await getUser();
+  if (!user) {
+    const next = judul ? `/editor?${new URLSearchParams({ judul, ...(penulis && { penulis }) })}` : "/editor";
+    redirect(`/login?next=${encodeURIComponent(next)}`);
+  }
+
+  // Dari jurnal bacaan: "Tulis ulasan" pada buku yang selesai mengisi data buku
+  const prefill = judul ? { book_title: judul.slice(0, 150), book_author: (penulis ?? "").slice(0, 100) } : undefined;
+
+  return <EditorForm userId={user.id} authorName={user.name} categories={await getCategories()} prefill={prefill} />;
 }

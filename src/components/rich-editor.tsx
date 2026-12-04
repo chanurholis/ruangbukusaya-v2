@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import { EditorContent, useEditor, useEditorState, type Editor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import Image from "@tiptap/extension-image";
@@ -22,29 +23,113 @@ import {
   Undo2,
   type LucideIcon,
 } from "lucide-react";
-import { cn } from "@/lib/utils";
+import { Input } from "@/components/ui/input";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { FieldError } from "@/components/field-error";
+import { cn, readMinutes } from "@/lib/utils";
 import { countWords } from "@/lib/validation";
 
 type Tool = {
   label: string;
   icon: LucideIcon;
-  run: (e: Editor) => void;
+  run: (e: Editor) => unknown; // mengembalikan Prompt bila perlu dialog URL
   active?: (e: Editor) => boolean;
 };
 
-// ponytail: tautan & gambar lewat window.prompt (URL saja); ganti dengan popover/upload bila perlu
-function setLink(e: Editor) {
-  const prev = e.getAttributes("link").href as string | undefined;
-  const url = window.prompt("Alamat tautan (kosongkan untuk menghapus)", prev ?? "https://");
-  if (url === null) return;
-  const chain = e.chain().focus().extendMarkRange("link");
-  if (url.trim() === "" || url === "https://") chain.unsetLink().run();
-  else chain.setLink({ href: url.trim() }).run();
-}
+// ponytail: gambar hanya lewat URL https (belum ada upload); pasang Vercel Blob bila perlu
+type Prompt = "link" | "image";
 
-function addImage(e: Editor) {
-  const src = window.prompt("Alamat gambar (https://…)");
-  if (src?.trim()) e.chain().focus().setImage({ src: src.trim() }).run();
+/** Dialog URL untuk tautan & gambar (pengganti window.prompt). */
+function UrlDialog({ kind, editor, onClose }: { kind: Prompt | null; editor: Editor | null; onClose: () => void }) {
+  const [url, setUrl] = useState("");
+  const [alt, setAlt] = useState("");
+  const [error, setError] = useState("");
+  const link = kind === "link";
+
+  // Isi awal tiap kali dialog dibuka: href tautan yang sedang dipilih
+  useEffect(() => {
+    if (!kind || !editor) return;
+    setUrl(kind === "link" ? ((editor.getAttributes("link").href as string | undefined) ?? "") : "");
+    setAlt("");
+    setError("");
+  }, [kind, editor]);
+
+  function submit(e: React.FormEvent) {
+    e.preventDefault();
+    e.stopPropagation(); // jangan ikut submit form ulasan
+    if (!editor) return;
+    const value = url.trim();
+    if (link) {
+      const chain = editor.chain().focus().extendMarkRange("link");
+      if (!value) chain.unsetLink().run();
+      else if (!/^(https?:\/\/|mailto:)/i.test(value)) return setError("Awali dengan https:// atau mailto:");
+      else chain.setLink({ href: value }).run();
+    } else {
+      if (!/^https:\/\/\S+$/i.test(value)) return setError("Alamat gambar harus diawali https://");
+      editor.chain().focus().setImage({ src: value, alt: alt.trim() || undefined }).run();
+    }
+    onClose();
+  }
+
+  return (
+    <Dialog open={!!kind} onOpenChange={(open) => !open && onClose()}>
+      <DialogContent className="p-5 sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle className="text-lg font-extrabold">{link ? "Tautan" : "Sisipkan gambar"}</DialogTitle>
+          <DialogDescription>
+            {link ? "Tempel alamat tautan. Kosongkan untuk menghapus tautan." : "Tempel alamat gambar (https://…). Teks alternatif membantu pembaca layar dan mesin pencari."}
+          </DialogDescription>
+        </DialogHeader>
+        <form noValidate onSubmit={submit} className="space-y-4">
+          <div>
+            <label htmlFor="url-dialog" className="text-[13px] font-semibold text-foreground/80">
+              Alamat {link ? "tautan" : "gambar"}
+            </label>
+            <Input
+              id="url-dialog"
+              value={url}
+              onChange={(e) => {
+                setUrl(e.target.value);
+                setError("");
+              }}
+              inputMode="url"
+              autoComplete="off"
+              placeholder="https://"
+              aria-invalid={error ? true : undefined}
+              aria-describedby={error ? "url-dialog-error" : undefined}
+              className="mt-1"
+            />
+            <FieldError name="url-dialog" message={error} />
+          </div>
+          {!link && (
+            <div>
+              <label htmlFor="alt-dialog" className="text-[13px] font-semibold text-foreground/80">
+                Teks alternatif <span className="font-normal text-muted-foreground">(opsional)</span>
+              </label>
+              <Input id="alt-dialog" value={alt} onChange={(e) => setAlt(e.target.value)} placeholder="mis. Sampul novel Laut Bercerita" className="mt-1" />
+            </div>
+          )}
+          <div className="flex justify-end gap-2">
+            {link && editor?.isActive("link") && (
+              <button
+                type="button"
+                onClick={() => {
+                  editor.chain().focus().extendMarkRange("link").unsetLink().run();
+                  onClose();
+                }}
+                className="mr-auto inline-flex h-10 items-center rounded-full px-3 text-sm font-semibold text-destructive hover:bg-muted"
+              >
+                Hapus tautan
+              </button>
+            )}
+            <button type="submit" className="btn-pill">
+              {link ? "Simpan tautan" : "Sisipkan"}
+            </button>
+          </div>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
 }
 
 const groups: Tool[][] = [
@@ -70,8 +155,8 @@ const groups: Tool[][] = [
     { label: "Garis pemisah", icon: Minus, run: (e) => e.chain().focus().setHorizontalRule().run() },
   ],
   [
-    { label: "Tautan", icon: Link2, run: setLink, active: (e) => e.isActive("link") },
-    { label: "Gambar", icon: ImagePlus, run: addImage },
+    { label: "Tautan", icon: Link2, run: () => "link", active: (e) => e.isActive("link") },
+    { label: "Gambar", icon: ImagePlus, run: () => "image" },
   ],
 ];
 
@@ -121,6 +206,7 @@ export function RichEditor({
       },
   });
 
+  const [prompt, setPrompt] = useState<Prompt | null>(null);
   const words = countWords(content);
 
   return (
@@ -147,7 +233,11 @@ export function RichEditor({
                   aria-pressed={tool.active ? !!state?.active[i] : undefined}
                   disabled={disabled}
                   onMouseDown={(ev) => ev.preventDefault()} // jaga seleksi teks tetap di editor
-                  onClick={() => editor && tool.run(editor)}
+                  onClick={() => {
+                    if (!editor) return;
+                    const next = tool.run(editor);
+                    if (next === "link" || next === "image") setPrompt(next);
+                  }}
                   className={cn(
                     "flex size-9 items-center justify-center rounded-lg text-foreground/75 transition-colors hover:bg-muted hover:text-foreground disabled:opacity-30",
                     state?.active[i] && "bg-secondary text-primary hover:bg-secondary hover:text-primary"
@@ -164,8 +254,10 @@ export function RichEditor({
       <EditorContent editor={editor} className="pt-5 md:px-6" />
 
       <p className="kicker mt-3 text-right font-medium md:mt-0 md:px-6 md:pb-4">
-        {words} kata · ±{Math.max(1, Math.ceil(words / 200))} mnt baca
+        {words} kata · ±{readMinutes(words)} mnt baca
       </p>
+
+      <UrlDialog kind={prompt} editor={editor} onClose={() => setPrompt(null)} />
     </div>
   );
 }

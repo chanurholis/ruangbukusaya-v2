@@ -15,8 +15,12 @@ import {
 } from "@/lib/validation";
 
 export type ActionResult<K extends string = string> =
-  | { ok: true; message: string }
+  | { ok: true; message: string; review?: string } // review: tautan editor terisi data buku, ditawarkan di toast
   | { ok: false; message?: string; errors?: Errors<K> };
+
+/** /editor dengan judul & penulis buku terisi (alur jurnal → ulasan). */
+const reviewLink = (title: string, author: string | null) =>
+  `/editor?${new URLSearchParams({ judul: title, ...(author && { penulis: author }) })}`;
 
 async function requireUser() {
   const user = await getUser();
@@ -24,12 +28,12 @@ async function requireUser() {
   return { user, db };
 }
 
-function done(message: string): ActionResult {
+function done(message: string, review?: string): ActionResult {
   revalidatePath("/reading");
   revalidatePath("/account");
   revalidatePath("/author/[username]", "page");
   revalidatePath("/");
-  return { ok: true, message };
+  return { ok: true, message, review };
 }
 
 async function guard<K extends string>(fn: () => Promise<ActionResult<K>>): Promise<ActionResult<K>> {
@@ -74,8 +78,8 @@ export async function updateBook(id: string, input: BookInput) {
 export async function addLog(input: LogInput) {
   return guard<keyof LogInput>(async () => {
     const { user, db } = await requireUser();
-    const { rows } = await db.query<{ title: string; total_pages: number | null; status: string }>(
-      "select title, total_pages, status from readings where id = $1 and user_id = $2",
+    const { rows } = await db.query<{ title: string; author: string | null; total_pages: number | null; status: string }>(
+      "select title, author, total_pages, status from readings where id = $1 and user_id = $2",
       [input.reading_id || null, user.id]
     );
     const book = rows[0];
@@ -92,7 +96,7 @@ export async function addLog(input: LogInput) {
     // Sampai halaman terakhir → otomatis selesai
     if (book.total_pages && page === book.total_pages && book.status === "reading") {
       await db.query("update readings set status = 'finished', finished_on = $1 where id = $2", [input.date, input.reading_id]);
-      return done(`Selamat! Kamu menamatkan “${book.title}” 🎉`);
+      return done(`Selamat! Kamu menamatkan “${book.title}” 🎉`, reviewLink(book.title, book.author));
     }
     return done("Bacaan tercatat. Terus pertahankan! 📖");
   });
@@ -101,11 +105,13 @@ export async function addLog(input: LogInput) {
 export async function finishBook(id: string) {
   return guard(async () => {
     const { user, db } = await requireUser();
-    const { rowCount } = await db.query(
-      "update readings set status = 'finished', finished_on = $1 where id = $2 and user_id = $3",
+    const { rows } = await db.query<{ title: string; author: string | null }>(
+      "update readings set status = 'finished', finished_on = $1 where id = $2 and user_id = $3 returning title, author",
       [today(), id, user.id]
     );
-    return rowCount ? done("Buku ditandai selesai 🎉") : { ok: false, message: "Buku tidak ditemukan." };
+    return rows[0]
+      ? done("Buku ditandai selesai 🎉", reviewLink(rows[0].title, rows[0].author))
+      : { ok: false, message: "Buku tidak ditemukan." };
   });
 }
 

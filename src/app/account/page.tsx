@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import type { Metadata } from "next";
-import { ArrowRight, BookOpenText, Eye, SquarePen } from "lucide-react";
+import { ArrowRight, BookOpenText, Eye, Settings, SquarePen } from "lucide-react";
 import { getUser } from "@/lib/auth";
 import { getUserReviews } from "@/lib/reviews";
 import { getReadingStats, getReadings, today as getToday } from "@/lib/reading";
@@ -59,6 +59,13 @@ export default async function ProfilePage() {
             >
               <Eye className="size-3.5" aria-hidden />
               Lihat profil publik
+            </Link>
+            <Link
+              href="/account/settings"
+              className="inline-flex h-9 items-center gap-1.5 rounded-full border border-border px-4 text-sm font-semibold transition-colors hover:bg-muted"
+            >
+              <Settings className="size-3.5" aria-hidden />
+              Pengaturan
             </Link>
           </div>
         </div>

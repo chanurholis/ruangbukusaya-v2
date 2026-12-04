@@ -32,19 +32,28 @@ Tombol Google hanya muncul bila keduanya terisi.
 
 ### Lupa kata sandi
 
-Email belum dikirim: tautan reset dicetak di log server (`[reset password] …`). Pasang layanan email di
-`sendResetPassword` (`src/lib/auth.ts`) sebelum produksi.
+Email reset dikirim lewat [Resend](https://resend.com) bila `RESEND_API_KEY` diisi (`EMAIL_FROM` harus dari domain
+yang terverifikasi). Tanpa kunci, tautan reset dicetak di log server (`[reset password] …`).
+
+### Produksi (Vercel + Supabase)
+
+- Fungsi berjalan di `icn1` (Seoul, `vercel.json`), sama dengan region database Supabase.
+- Skema tidak punya tooling migrasi: setelah menarik perubahan skema, jalankan
+  `psql "$DATABASE_URL" -f db/schema.sql` ke database produksi **sebelum** deploy.
+- CI (`.github/workflows/ci.yml`) menjalankan lint, typecheck, `npm run check` dan build di setiap PR.
 
 ## Halaman
 
 | Route | Deskripsi |
 |-------|-----------|
 | `/` | Beranda: sorotan, terbaru, kategori, sedang dibaca pembaca |
-| `/reviews` | Arsip ulasan dengan pencarian & filter kategori |
-| `/reviews/[slug]` | Detail ulasan |
-| `/editor`, `/editor/[id]` | Tulis / edit ulasan (wajib masuk) |
+| `/reviews` | Arsip ulasan dengan pencarian, filter kategori & paginasi |
+| `/reviews/[slug]` | Detail ulasan, rating, "Baca juga" |
+| `/editor`, `/editor/[id]` | Tulis / edit / hapus ulasan (wajib masuk); `?judul=&penulis=` mengisi data buku |
 | `/reading` | Jurnal bacaan: rak buku, catatan per sesi, streak, heatmap |
 | `/account`, `/account/reviews` | Profil pribadi (avatar emoji, status) & daftar ulasan saya |
+| `/account/settings` | Nama, privasi jurnal, kata sandi, hapus akun |
 | `/author/[username]` | Profil publik pembaca |
 | `/login`, `/register` | Masuk / daftar |
 | `/forgot-password`, `/reset-password` | Atur ulang kata sandi |
+| `/feed.xml`, `/sitemap.xml` | RSS 30 ulasan terbaru, sitemap (ulasan, kategori, penulis) |

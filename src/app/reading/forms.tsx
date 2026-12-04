@@ -1,12 +1,15 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { BookCheck, Check, Pencil, RotateCcw, Trash2 } from "lucide-react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { BookCheck, Check, Pencil, RotateCcw, SquarePen, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { FieldError } from "@/components/field-error";
+import { ConfirmDialog } from "@/components/confirm-dialog";
 import { SearchSelect } from "@/components/search-select";
 import { BookCover, coverClasses } from "@/components/reading";
 import { useForm } from "@/hooks/use-form";
@@ -15,14 +18,16 @@ import type { Reading } from "@/lib/reading";
 import { cn } from "@/lib/utils";
 import { addBook, addLog, deleteBook, deleteLog, finishBook, reopenBook, updateBook, type ActionResult } from "./actions";
 
-/** Jalankan server action + tampilkan toast. */
+/** Jalankan server action + tampilkan toast (dengan tombol "Tulis ulasan" bila buku baru selesai). */
 function useRun() {
+  const router = useRouter();
   const [pending, start] = useTransition();
   function run<K extends string>(fn: () => Promise<ActionResult<K>>, onOk?: () => void, onErrors?: (r: ActionResult<K>) => void) {
     start(async () => {
       const r = await fn();
       if (r.ok) {
-        toast.success(r.message);
+        const review = r.review;
+        toast.success(r.message, review ? { action: { label: "Tulis ulasan", onClick: () => router.push(review) }, duration: 8000 } : undefined);
         onOk?.();
       } else {
         toast.error(r.message ?? "Periksa kembali isian yang ditandai.");
@@ -251,23 +256,35 @@ export function BookActions({ book, today }: { book: Reading; today: string }) {
           </button>
         </>
       ) : (
-        <button type="button" disabled={pending} onClick={() => run(() => reopenBook(id))} className={chip}>
-          <RotateCcw className="size-3.5" aria-hidden />
-          Baca lagi
-        </button>
+        <>
+          {/* Alur jurnal → ulasan: data buku langsung terisi di editor */}
+          <Link
+            href={`/editor?${new URLSearchParams({ judul: title, ...(book.author && { penulis: book.author }) })}`}
+            className={cn(chip, "border-primary/30 bg-secondary text-primary hover:bg-secondary/70")}
+          >
+            <SquarePen className="size-3.5" aria-hidden />
+            Tulis ulasan
+          </Link>
+          <button type="button" disabled={pending} onClick={() => run(() => reopenBook(id))} className={chip}>
+            <RotateCcw className="size-3.5" aria-hidden />
+            Baca lagi
+          </button>
+        </>
       )}
       <button type="button" aria-label={`Edit ${title}`} onClick={() => setEditing(true)} className={cn(chip, "px-2.5")}>
         <Pencil className="size-3.5" aria-hidden />
       </button>
-      <button
-        type="button"
-        disabled={pending}
-        aria-label={`Hapus ${title}`}
-        onClick={() => confirm(`Hapus “${title}” beserta semua catatannya?`) && run(() => deleteBook(id))}
-        className={cn(chip, "px-2.5 text-muted-foreground hover:text-destructive")}
-      >
-        <Trash2 className="size-3.5" aria-hidden />
-      </button>
+      <ConfirmDialog
+        title="Hapus buku?"
+        description={<>“{title}” beserta semua catatan bacaannya akan dihapus permanen.</>}
+        confirmLabel="Hapus buku"
+        onConfirm={() => run(() => deleteBook(id))}
+        trigger={
+          <button type="button" disabled={pending} aria-label={`Hapus ${title}`} className={cn(chip, "px-2.5 text-muted-foreground hover:text-destructive")}>
+            <Trash2 className="size-3.5" aria-hidden />
+          </button>
+        }
+      />
 
       <Dialog open={editing} onOpenChange={setEditing}>
         <DialogContent className="max-h-[90dvh] overflow-y-auto p-5 sm:max-w-lg">
@@ -285,14 +302,21 @@ export function BookActions({ book, today }: { book: Reading; today: string }) {
 export function DeleteLogButton({ id }: { id: string }) {
   const { pending, run } = useRun();
   return (
-    <button
-      type="button"
-      disabled={pending}
-      aria-label="Hapus catatan"
-      onClick={() => confirm("Hapus catatan ini?") && run(() => deleteLog(id))}
-      className="rounded-full p-1.5 text-muted-foreground opacity-60 transition hover:bg-muted hover:text-destructive hover:opacity-100"
-    >
-      <Trash2 className="size-3.5" aria-hidden />
-    </button>
+    <ConfirmDialog
+      title="Hapus catatan?"
+      description="Catatan sesi membaca ini akan dihapus permanen."
+      confirmLabel="Hapus catatan"
+      onConfirm={() => run(() => deleteLog(id))}
+      trigger={
+        <button
+          type="button"
+          disabled={pending}
+          aria-label="Hapus catatan"
+          className="rounded-full p-1.5 text-muted-foreground opacity-60 transition hover:bg-muted hover:text-destructive hover:opacity-100"
+        >
+          <Trash2 className="size-3.5" aria-hidden />
+        </button>
+      }
+    />
   );
 }

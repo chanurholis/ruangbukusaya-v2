@@ -1,8 +1,11 @@
 import { betterAuth } from "better-auth";
 import { nextCookies } from "better-auth/next-js";
 import { headers } from "next/headers";
+import { waitUntil } from "@vercel/functions";
 import { db } from "@/lib/db";
 import { slugify } from "@/lib/reviews";
+import { revalidateReviews } from "@/lib/revalidate";
+import { sendEmail } from "@/lib/email";
 
 const google =
   process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET
@@ -22,10 +25,18 @@ export const auth = betterAuth({
   emailAndPassword: {
     enabled: true,
     minPasswordLength: 8,
-    // ponytail: email belum dikirim, tautan reset dicetak di log server; pasang Resend/SMTP sebelum produksi
+    // Lewat Resend bila RESEND_API_KEY diisi; tanpa itu tautan dicetak di log server (lihat lib/email.ts)
+    // Tidak di-await (waitUntil) agar lama respons tidak membocorkan apakah email terdaftar
     sendResetPassword: async ({ user, url }) => {
-      console.log(`[reset password] ${user.email}: ${url}`);
+      waitUntil(sendEmail({
+        to: user.email,
+        subject: "Atur ulang kata sandi Ruang Buku Saya",
+        text: `Halo ${user.name},\n\nKlik tautan berikut untuk membuat kata sandi baru (berlaku 1 jam):\n${url}\n\nAbaikan email ini jika kamu tidak meminta reset kata sandi.`,
+        action: { label: "Atur ulang kata sandi", url },
+        logLabel: "reset password",
+      }));
     },
+    revokeSessionsOnPasswordReset: true,
   },
   socialProviders: google ? { google } : {},
   // Kolom profil tambahan (db/schema.sql); diubah lewat server action, bukan saat daftar
@@ -35,6 +46,16 @@ export const auth = betterAuth({
       status_updated_at: { type: "date", required: false, input: false },
       avatar: { type: "string", required: false, input: false },
       username: { type: "string", required: false, input: false },
+    },
+    // Hapus akun dari /account/settings: wajib kata sandi (akun email) atau sesi segar (akun Google)
+    deleteUser: {
+      enabled: true,
+      // Ulasan memakai `on delete set null`, jadi dihapus eksplisit; rak & catatan bacaan ikut terhapus lewat cascade
+      // Revalidasi di sini karena hanya di sini slug-nya masih diketahui; afterDelete tidak menerima data tambahan
+      beforeDelete: async (user) => {
+        const { rows } = await db!.query<{ slug: string }>("delete from reviews where user_id = $1 returning slug", [user.id]);
+        revalidateReviews(...rows.map((r) => r.slug));
+      },
     },
   },
   databaseHooks: {

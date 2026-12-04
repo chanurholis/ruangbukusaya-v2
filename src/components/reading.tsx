@@ -1,11 +1,11 @@
 import { BookCheck, CalendarDays, Flame, NotebookPen } from "lucide-react";
 import { addDays, streakBadge, type HeatCell } from "@/lib/reading-stats";
 import type { Reading, ReadingStats } from "@/lib/reading";
-import { COVERS } from "@/lib/validation";
+import { coverOf, type CoverKey } from "@/lib/covers";
 import { cn, formatDay } from "@/lib/utils";
 
-// Warna sampul: pilihan pengguna, atau dari judul agar tiap buku tetap punya "identitas"
-export const coverClasses: Record<(typeof COVERS)[number], string> = {
+// Kelas gradien tiap warna sampul (padanan hex-nya di lib/covers.ts untuk gambar OG)
+export const coverClasses: Record<CoverKey, string> = {
   biru: "from-sky-500 to-blue-700",
   nila: "from-indigo-400 to-indigo-700",
   hijau: "from-teal-400 to-emerald-700",
@@ -16,12 +16,6 @@ export const coverClasses: Record<(typeof COVERS)[number], string> = {
   arang: "from-slate-500 to-slate-800",
 };
 
-function hash(text: string) {
-  let h = 0;
-  for (const ch of text) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
-  return h;
-}
-
 export function BookCover({ title, color, className }: { title: string; color?: string | null; className?: string }) {
   return (
     <div
@@ -29,7 +23,7 @@ export function BookCover({ title, color, className }: { title: string; color?: 
       className={cn(
         "relative flex w-12 shrink-0 items-end overflow-hidden rounded-md bg-gradient-to-br p-1.5 shadow-md shadow-black/10",
         "aspect-[2/3] before:absolute before:inset-y-0 before:left-1 before:w-px before:bg-white/25",
-        coverClasses[color as keyof typeof coverClasses] ?? coverClasses[COVERS[hash(title) % COVERS.length]],
+        coverClasses[coverOf(title, color)],
         className
       )}
     >

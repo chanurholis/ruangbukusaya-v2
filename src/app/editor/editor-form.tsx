@@ -3,30 +3,38 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ChevronLeft } from "lucide-react";
+import { ChevronLeft, Star } from "lucide-react";
 import { toast } from "sonner";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { RichEditor } from "@/components/rich-editor";
 import { FieldError } from "@/components/field-error";
 import { SuggestInput } from "@/components/search-select";
+import { ConfirmDialog } from "@/components/confirm-dialog";
+import { DeleteReviewButton } from "@/components/delete-review-button";
 import { useForm } from "@/hooks/use-form";
 import { validateReview, type ReviewInput } from "@/lib/validation";
+import { cn } from "@/lib/utils";
 import type { Review } from "@/types/review";
 
-const DRAFT_KEY = "rbs:draft";
-const empty: ReviewInput = { title: "", excerpt: "", category: "", book_title: "", book_author: "", content: "" };
+const LEGACY_DRAFT_KEY = "rbs:draft"; // dulu satu kunci untuk semua akun di perangkat
+const empty: ReviewInput = { title: "", excerpt: "", category: "", book_title: "", book_author: "", content: "", rating: "" };
 
-/** Tulis ulasan baru, atau ubah ulasan milik sendiri bila `review` diberikan. */
+/** Tulis ulasan baru, atau ubah ulasan milik sendiri bila `review` diberikan. `prefill` dari jurnal bacaan (?judul=&penulis=). */
 export function EditorForm({
+  userId,
   authorName,
   categories,
   review,
+  prefill,
 }: {
+  userId: string;
   authorName: string;
   categories: string[];
   review?: Review;
+  prefill?: { book_title: string; book_author: string };
 }) {
+  const draftKey = `rbs:draft:${userId}`;
   const router = useRouter();
   const editing = !!review;
   const form = useForm<ReviewInput>(
@@ -38,30 +46,52 @@ export function EditorForm({
           category: review.category ?? "",
           book_title: review.book_title ?? "",
           book_author: review.book_author ?? "",
+          rating: review.rating ? String(review.rating) : "",
         }
       : empty,
     validateReview
   );
   const [ready, setReady] = useState(editing);
   const [loading, setLoading] = useState(false);
+  const [editorKey, setEditorKey] = useState(0);
   const excerptRef = useRef<HTMLTextAreaElement>(null);
   const { values, errors, setValues } = form;
 
-  // Draf ulasan baru tersimpan otomatis di browser, agar tulisan tidak hilang saat tab tertutup
+  // Draf ulasan baru tersimpan otomatis di browser (per akun), agar tulisan tidak hilang saat tab tertutup
   useEffect(() => {
     if (editing) return;
     try {
-      const saved = localStorage.getItem(DRAFT_KEY);
-      if (saved) setValues({ ...empty, ...JSON.parse(saved) });
+      const legacy = localStorage.getItem(LEGACY_DRAFT_KEY);
+      if (legacy && !localStorage.getItem(draftKey)) localStorage.setItem(draftKey, legacy);
+      localStorage.removeItem(LEGACY_DRAFT_KEY);
+      const saved: Partial<ReviewInput> = JSON.parse(localStorage.getItem(draftKey) ?? "{}");
+      const hasDraft = !!(saved.title?.trim() || saved.content?.trim());
+      if (prefill && hasDraft && saved.book_title !== prefill.book_title) {
+        // Jangan timpa draf yang sedang ditulis untuk buku lain
+        toast.info("Draf sebelumnya dipulihkan. Buang draf untuk mulai mengulas buku ini.");
+        setValues({ ...empty, ...saved });
+      } else {
+        setValues({ ...empty, ...saved, ...prefill });
+      }
     } catch {}
     setReady(true);
-  }, [editing, setValues]);
+  }, [editing, setValues, draftKey]); // eslint-disable-line react-hooks/exhaustive-deps -- prefill hanya dipakai sekali saat mount
   useEffect(() => {
     if (!ready || editing) return;
     try {
-      localStorage.setItem(DRAFT_KEY, JSON.stringify(values));
+      localStorage.setItem(draftKey, JSON.stringify(values));
     } catch {}
-  }, [values, ready, editing]);
+  }, [values, ready, editing, draftKey]);
+
+  function discardDraft() {
+    try {
+      localStorage.removeItem(draftKey);
+    } catch {}
+    form.reset({ ...empty, ...prefill });
+    setEditorKey((k) => k + 1); // Tiptap tidak membaca ulang `content`, jadi pasang ulang editornya
+    toast.success("Draf dibuang.");
+  }
+  const rating = Number(values.rating) || 0;
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -85,7 +115,7 @@ export function EditorForm({
       }
       if (!editing) {
         try {
-          localStorage.removeItem(DRAFT_KEY);
+          localStorage.removeItem(draftKey);
         } catch {}
       }
       toast.success(editing ? "Perubahan disimpan." : "Ulasan berhasil diterbitkan! 🎉");
@@ -179,7 +209,7 @@ export function EditorForm({
               </p>
             </div>
 
-            <fieldset className="grid gap-3 rounded-2xl bg-muted/60 p-4 sm:grid-cols-3 lg:grid-cols-1">
+            <fieldset className="grid gap-3 rounded-2xl bg-muted/60 p-4 sm:grid-cols-2 lg:grid-cols-1">
               <legend className="kicker float-left col-span-full mb-1 w-full">Buku yang diulas</legend>
               {bookFields.map((f) => (
                 <div key={f.key}>
@@ -205,13 +235,57 @@ export function EditorForm({
                   <FieldError name={f.key} message={errors[f.key]} />
                 </div>
               ))}
+
+              <div>
+                <span id="rating-label" className="text-[13px] font-medium text-muted-foreground">
+                  Rating <span className="font-normal">(opsional)</span>
+                </span>
+                <div role="radiogroup" aria-labelledby="rating-label" aria-describedby={errors.rating ? "rating-error" : undefined} className="mt-1 flex items-center gap-0.5">
+                  {[1, 2, 3, 4, 5].map((n) => (
+                    <button
+                      key={n}
+                      type="button"
+                      role="radio"
+                      id={n === 1 ? "rating" : undefined}
+                      aria-checked={rating === n}
+                      aria-label={`${n} bintang`}
+                      onClick={() => form.set("rating", rating === n ? "" : String(n))}
+                      className="rounded-md p-1 transition-transform hover:scale-110"
+                    >
+                      <Star className={cn("size-6", n <= rating ? "fill-amber-400 text-amber-400" : "text-muted-foreground/40")} aria-hidden />
+                    </button>
+                  ))}
+                  <span className="ml-2 text-xs tabular-nums text-muted-foreground">{rating ? `${rating}/5` : "Belum dinilai"}</span>
+                </div>
+                <FieldError name="rating" message={errors.rating} />
+              </div>
             </fieldset>
+
+            {review?.id ? (
+              <DeleteReviewButton id={review.id} title={review.title} redirectTo="/account/reviews" label="Hapus ulasan" className="w-full justify-center" />
+            ) : (
+              ready &&
+              (values.title || values.content) && (
+                <ConfirmDialog
+                  title="Buang draf?"
+                  description="Judul, ringkasan dan isi yang belum diterbitkan akan dihapus dari perangkat ini."
+                  confirmLabel="Buang draf"
+                  onConfirm={discardDraft}
+                  trigger={
+                    <button type="button" className="h-9 w-full rounded-full text-[13px] font-semibold text-muted-foreground transition-colors hover:bg-muted hover:text-destructive">
+                      Buang draf
+                    </button>
+                  }
+                />
+              )
+            )}
           </div>
         </aside>
 
         <div className="mt-4 md:mt-6 lg:col-start-1 lg:row-start-2 lg:mt-8">
           {ready && (
             <RichEditor
+              key={editorKey}
               content={values.content}
               onChange={(html) => form.set("content", html)}
               invalid={!!errors.content}

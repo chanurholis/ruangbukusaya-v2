@@ -1,7 +1,18 @@
 // Cek cepat logika murni: `npm run check` (Node 23.6+ menjalankan .ts langsung)
 import assert from "node:assert/strict";
 import { addDays, currentStreak, longestStreak, heatmap, streakBadge } from "../src/lib/reading-stats.ts";
-import { validateReview, validateLog, validateRegister, toPositiveInt, isValid } from "../src/lib/validation.ts";
+import {
+  validateReview,
+  validateLog,
+  validateRegister,
+  validateName,
+  validatePasswordChange,
+  validateDeleteAccount,
+  DELETE_PHRASE,
+  toPositiveInt,
+  isValid,
+} from "../src/lib/validation.ts";
+import { formatDate, jakartaIso, readMinutes } from "../src/lib/utils.ts";
 
 assert.equal(addDays("2026-02-28", 1), "2026-03-01");
 assert.equal(addDays("2026-01-01", -1), "2025-12-31");
@@ -24,8 +35,11 @@ assert.equal(toPositiveInt("12"), 12);
 assert.ok(Number.isNaN(toPositiveInt("1.5")));
 
 const words = (n) => `<p>${"kata ".repeat(n)}</p>`;
-const review = { title: "Judul yang cukup", excerpt: "Ringkas", content: words(30), category: "", book_title: "", book_author: "" };
+const review = { title: "Judul yang cukup", excerpt: "Ringkas", content: words(30), category: "", book_title: "", book_author: "", rating: "" };
 assert.ok(isValid(validateReview(review)));
+assert.ok(isValid(validateReview({ ...review, rating: "5" })));
+assert.ok(validateReview({ ...review, rating: "6" }).rating);
+assert.ok(validateReview({ ...review, rating: "4.5" }).rating);
 assert.match(validateReview({ ...review, content: words(3) }).content, /minimal 30 kata \(sekarang 3\)/);
 assert.equal(validateReview({ ...review, title: "  " }).title, "Judul wajib diisi.");
 
@@ -37,6 +51,23 @@ assert.ok(validateLog({ ...log, page: "abc" }, "2026-09-24").page);
 
 assert.ok(validateRegister({ name: "A", email: "x@y", password: "123" }).password);
 assert.ok(validateRegister({ name: "A", email: "x@y", password: "123" }).email);
+
+assert.ok(validateName({ name: " " }).name);
+assert.ok(isValid(validateName({ name: "Dimas" })));
+assert.match(validatePasswordChange({ currentPassword: "rahasia123", newPassword: "rahasia123" }).newPassword, /berbeda/);
+assert.ok(validatePasswordChange({ currentPassword: "", newPassword: "123" }).currentPassword);
+assert.ok(isValid(validatePasswordChange({ currentPassword: "lama12345", newPassword: "baru12345" })));
+assert.ok(validateDeleteAccount({ confirm: "hapus" }).confirm);
+assert.ok(isValid(validateDeleteAccount({ confirm: ` ${DELETE_PHRASE.toUpperCase()} ` })));
+
+// Tanggal reviews.date (Jakarta) tidak bergeser oleh zona waktu server
+assert.equal(formatDate("2025-08-03 23:55", true), "3 Agu 2025, 23:55");
+assert.equal(formatDate("2025-08-03 23:55"), "3 Agu 2025");
+assert.equal(jakartaIso("2025-08-03 23:55"), "2025-08-03T23:55:00+07:00");
+assert.equal(new Date(jakartaIso("2025-08-03 23:55")).toISOString(), "2025-08-03T16:55:00.000Z");
+assert.equal(jakartaIso("bukan tanggal"), undefined);
+assert.equal(readMinutes(0), 1);
+assert.equal(readMinutes(401), 3);
 
 assert.equal(streakBadge(2, 2).emoji, "🔥");
 assert.equal(streakBadge(7, 7).emoji, "⚡");

@@ -1,26 +1,40 @@
 import Link from "next/link";
 import { ArrowRight, BookMarked, SquarePen, Users } from "lucide-react";
+import type { Metadata } from "next";
 import { db } from "@/lib/db";
-import { SITE_NAME, SITE_DESCRIPTION } from "@/lib/constants";
+import { SITE_NAME, SITE_DESCRIPTION, FEED_TYPES, OG_BASE } from "@/lib/constants";
+import { SUMMARY_COLUMNS } from "@/lib/reviews";
+import { websiteLd } from "@/lib/seo";
 import { BookCover } from "@/components/reading";
-import { formatDate } from "@/lib/utils";
-import type { Review } from "@/types/review";
+import { JsonLd } from "@/components/json-ld";
+import { formatDate, jakartaIso } from "@/lib/utils";
+import type { ReviewSummary } from "@/types/review";
 
 export const revalidate = 60;
 
+export const metadata: Metadata = {
+  title: { absolute: `${SITE_NAME} — Ulasan & Jurnal Bacaan Buku` },
+  alternates: { canonical: "/", types: FEED_TYPES },
+  openGraph: { ...OG_BASE, type: "website", title: SITE_NAME, description: SITE_DESCRIPTION, url: "/" },
+};
+
 async function getHome() {
-  if (!db) return { reviews: [] as Review[], categories: [], reading: [], total: 0 };
+  if (!db) return { reviews: [] as ReviewSummary[], categories: [], reading: [], total: 0 };
   const [reviews, categories, reading] = await Promise.all([
-    db.query<Review & { total: number }>("select *, count(*) over ()::int as total from reviews order by date desc limit 7"),
+    db.query<ReviewSummary & { total: number }>(
+      `select ${SUMMARY_COLUMNS}, count(*) over ()::int as total from reviews r order by r.date desc limit 7`
+    ),
     db.query<{ category: string; count: number }>(
       "select category, count(*)::int as count from reviews where category is not null group by category order by count desc, category limit 10"
     ),
-    // Agregat tanpa nama pembaca: buku yang sedang dibaca di tracker
-    db.query<{ title: string; author: string | null; readers: number }>(
-      `select title, author, count(distinct user_id)::int as readers
-         from readings where status = 'reading'
-        group by title, author
-        order by readers desc, max(created_at) desc
+    // Agregat tanpa nama pembaca: buku yang sedang dibaca di tracker (kecuali jurnal yang diprivatkan).
+    // Judul & penulis dinormalisasi agar "Laut Bercerita" dan "laut bercerita " dihitung satu buku.
+    db.query<{ title: string; author: string | null; cover: string | null; readers: number }>(
+      `select min(r.title) as title, min(r.author) as author, min(r.cover) as cover, count(distinct r.user_id)::int as readers
+         from readings r join "user" u on u.id = r.user_id
+        where r.status = 'reading' and u.journal_public
+        group by lower(trim(r.title)), lower(trim(coalesce(r.author, '')))
+        order by readers desc, max(r.created_at) desc
         limit 8`
     ),
   ]);
@@ -52,6 +66,7 @@ export default async function HomePage() {
 
   return (
     <div className="site-container pt-8 md:pt-12">
+      <JsonLd data={websiteLd()} />
       <header className="max-w-2xl">
         <p className="kicker text-primary">Ulasan &amp; catatan buku</p>
         <h1 className="mt-1.5 text-[28px] font-extrabold leading-tight tracking-tight md:text-5xl">{SITE_NAME}</h1>
@@ -80,7 +95,7 @@ export default async function HomePage() {
               <p className="mt-2 line-clamp-3 text-[15px] leading-relaxed text-muted-foreground md:text-lg">{featured.excerpt}</p>
               <p className="kicker mt-4 flex flex-wrap items-center gap-x-1.5 font-medium">
                 <span className="text-foreground/80">{featured.author}</span>·
-                <time dateTime={featured.date}>{formatDate(featured.date, true)}</time>
+                <time dateTime={jakartaIso(featured.date)}>{formatDate(featured.date, true)}</time>
               </p>
               <span className="mt-5 inline-flex items-center gap-1.5 text-sm font-semibold text-primary">
                 Baca ulasan <ArrowRight className="size-4" aria-hidden />
@@ -139,7 +154,7 @@ export default async function HomePage() {
           <div className="-mx-4 mt-4 flex snap-x gap-4 overflow-x-auto px-4 pb-2 [scrollbar-width:none] md:mx-0 md:grid md:grid-cols-4 md:px-0 lg:grid-cols-8">
             {reading.map((b) => (
               <div key={`${b.title}-${b.author}`} className="w-28 shrink-0 snap-start md:w-auto">
-                <BookCover title={b.title} className="w-full rounded-lg p-2.5 [&>span]:text-[10px]" />
+                <BookCover title={b.title} color={b.cover} className="w-full rounded-lg p-2.5 [&>span]:text-[10px]" />
                 <p className="mt-2 line-clamp-2 text-[13px] font-semibold leading-snug">{b.title}</p>
                 {b.author && <p className="truncate text-xs text-muted-foreground">{b.author}</p>}
                 <p className="mt-1 inline-flex items-center gap-1 text-[11px] font-medium text-primary">

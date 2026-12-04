@@ -43,6 +43,13 @@ create table if not exists reviews (
 );
 -- Tabel reviews dari v1 (Supabase) belum punya kolom ini
 alter table reviews add column if not exists user_id text references "user" ("id") on delete set null;
+-- Waktu edit terakhir (sitemap lastmod, dateModified di JSON-LD); null = belum pernah diedit
+alter table reviews add column if not exists updated_at timestamptz;
+create index if not exists reviews_user_idx on reviews (user_id);
+create index if not exists reviews_date_idx on reviews (date desc);
+
+-- Profil publik menampilkan jurnal bacaan (streak, heatmap, buku yang sedang dibaca) kecuali dimatikan
+alter table "user" add column if not exists journal_public boolean not null default true;
 
 -- Tracker bacaan: buku di rak pengguna + catatan tiap sesi membaca
 create table if not exists readings (

@@ -1,6 +1,7 @@
 "use client";
 
 import { Share } from "lucide-react";
+import { toast } from "sonner";
 
 export function ShareButton({ title, variant = "circle" }: { title: string; variant?: "circle" | "pill" }) {
   async function share() {
@@ -9,8 +10,12 @@ export function ShareButton({ title, variant = "circle" }: { title: string; vari
       await navigator.share({ title, url }).catch(() => {});
       return;
     }
-    await navigator.clipboard.writeText(url);
-    alert("Tautan disalin.");
+    try {
+      await navigator.clipboard.writeText(url);
+      toast.success("Tautan disalin.");
+    } catch {
+      toast.error("Tautan gagal disalin. Salin dari bilah alamat, ya.");
+    }
   }
 
   if (variant === "pill") {

@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
-import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
 import { getUser } from "@/lib/auth";
-import { parseReview, slugify } from "@/lib/reviews";
+import { parseReview, REVIEWS_PER_HOUR, slugify } from "@/lib/reviews";
+import { revalidateReviews } from "@/lib/revalidate";
 import { isValid } from "@/lib/validation";
 import { jakartaNow } from "@/lib/utils";
 
@@ -23,11 +23,22 @@ export async function POST(request: NextRequest) {
   }
 
   try {
-    const { input, errors } = parseReview(await request.json());
+    const { input, rating, errors } = parseReview(await request.json());
     if (!isValid(errors)) {
       return NextResponse.json(
         { success: false, message: "Periksa kembali isian yang ditandai.", errors },
         { status: 400 }
+      );
+    }
+
+    const { rows: recent } = await db.query<{ n: number }>(
+      "select count(*)::int as n from reviews where user_id = $1 and created_at > now() - interval '1 hour'",
+      [user.id]
+    );
+    if (recent[0].n >= REVIEWS_PER_HOUR) {
+      return NextResponse.json(
+        { success: false, message: `Maksimal ${REVIEWS_PER_HOUR} ulasan per jam. Coba lagi nanti, drafmu tetap tersimpan.` },
+        { status: 429 }
       );
     }
 
@@ -42,14 +53,15 @@ export async function POST(request: NextRequest) {
       input.book_title || null,
       input.book_author || null,
       input.category || "Ulasan",
+      rating,
     ];
 
     // Slug bentrok dengan ulasan lain → tambah sufiks acak, sekali coba ulang
     let slug = "";
     for (const candidate of [base, `${base}-${Date.now().toString(36)}`]) {
       const { rowCount } = await db.query(
-        `insert into reviews (slug, title, date, excerpt, content, author, user_id, book_title, book_author, category)
-         values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+        `insert into reviews (slug, title, date, excerpt, content, author, user_id, book_title, book_author, category, rating)
+         values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
          on conflict (slug) do nothing`,
         [candidate, ...values]
       );
@@ -61,8 +73,7 @@ export async function POST(request: NextRequest) {
 
     if (!slug) throw new Error(`slug bentrok: ${base}`);
 
-    revalidatePath("/");
-    revalidatePath("/reviews");
+    revalidateReviews(slug);
 
     return NextResponse.json(
       { success: true, message: "Ulasan berhasil diterbitkan!", slug },

@@ -31,7 +31,7 @@ export function validateLogin(v: { email: string; password: string }) {
 
 export function validateRegister(v: { name: string; email: string; password: string }) {
   return collect({
-    name: first([!v.name.trim(), "Nama wajib diisi."], [v.name.trim().length < 2, "Nama minimal 2 karakter."], [v.name.length > 60, "Nama maksimal 60 karakter."]),
+    name: name(v.name),
     email: email(v.email),
     password: newPassword(v.password),
   });
@@ -47,6 +47,7 @@ export type ReviewInput = {
   category: string;
   book_title: string;
   book_author: string;
+  rating: string; // "" (tanpa rating) atau "1"–"5"
 };
 
 /** Jumlah kata dari HTML editor. */
@@ -62,6 +63,7 @@ export function validateReview(v: ReviewInput) {
     category: first([v.category.length > 40, "Kategori maksimal 40 karakter."]),
     book_title: first([v.book_title.length > 150, "Judul buku maksimal 150 karakter."]),
     book_author: first([v.book_author.length > 100, "Nama penulis maksimal 100 karakter."]),
+    rating: first([!!v.rating && !/^[1-5]$/.test(v.rating), "Rating harus 1 sampai 5 bintang."]),
   });
 }
 
@@ -116,3 +118,24 @@ export function validateProfile(v: ProfileInput) {
     avatar: first([!!v.avatar && !(AVATARS as readonly string[]).includes(v.avatar), "Pilih avatar dari daftar."]),
   });
 }
+
+const name = (v: string) =>
+  first([!v.trim(), "Nama wajib diisi."], [v.trim().length < 2, "Nama minimal 2 karakter."], [v.trim().length > 60, "Nama maksimal 60 karakter."]);
+
+export const validateName = (v: { name: string }) => collect({ name: name(v.name) });
+
+export type PasswordChangeInput = { currentPassword: string; newPassword: string };
+
+export function validatePasswordChange(v: PasswordChangeInput) {
+  return collect({
+    currentPassword: first([!v.currentPassword, "Kata sandi saat ini wajib diisi."]),
+    newPassword:
+      newPassword(v.newPassword) ?? first([v.newPassword === v.currentPassword, "Kata sandi baru harus berbeda dari yang lama."]),
+  });
+}
+
+/** Kalimat yang harus diketik untuk menghapus akun. */
+export const DELETE_PHRASE = "hapus akun saya";
+
+export const validateDeleteAccount = (v: { confirm: string }) =>
+  collect({ confirm: first([v.confirm.trim().toLowerCase() !== DELETE_PHRASE, `Ketik “${DELETE_PHRASE}” untuk melanjutkan.`]) });
