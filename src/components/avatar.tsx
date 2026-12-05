@@ -16,7 +16,7 @@ export function Avatar({ name, emoji, className }: { name: string; emoji?: strin
       aria-hidden
       className={cn(
         "flex shrink-0 items-center justify-center rounded-full font-extrabold",
-        emoji ? "bg-secondary" : "bg-gradient-to-br from-primary to-blue-900 text-white",
+        emoji ? "bg-secondary" : "bg-gradient-to-br from-brand to-blue-900 text-white",
         className
       )}
     >

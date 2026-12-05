@@ -1,5 +1,5 @@
--- Skema database Ruang Buku Saya (PostgreSQL)
--- Jalankan: psql "$DATABASE_URL" -f db/schema.sql
+-- Skema awal Ruang Buku Saya (PostgreSQL), dulu db/schema.sql. Idempoten: aman untuk database yang sudah berjalan.
+-- Jangan ubah migrasi yang sudah diterapkan; tambahkan file baru. Jalankan: npm run db:migrate
 
 -- Tabel auth (Better Auth; dihasilkan oleh getMigrations dari better-auth/db/migration)
 create table if not exists "user" ("id" text not null primary key, "name" text not null, "email" text not null unique, "emailVerified" boolean not null, "image" text, "createdAt" timestamptz default CURRENT_TIMESTAMP not null, "updatedAt" timestamptz default CURRENT_TIMESTAMP not null);

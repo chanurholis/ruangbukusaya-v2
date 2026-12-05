@@ -4,14 +4,15 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "build": "next build",
+    "build": "node scripts/migrate.mjs --if-production && next build",
     "start": "next start",
     "lint": "eslint",
-    "check": "node --no-warnings scripts/check.mjs"
+    "check": "node --no-warnings scripts/check.mjs",
+    "db:migrate": "node scripts/migrate.mjs"
   },
   "dependencies": {
     "@base-ui/react": "^1.7.0",
-    "@next/third-parties": "^15.5.29",
+    "@next/third-parties": "^16.5.0",
     "@tiptap/extension-image": "^3.31.3",
     "@tiptap/extensions": "^3.31.3",
     "@tiptap/pm": "^3.31.3",
@@ -22,7 +23,7 @@
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "lucide-react": "^1.37.0",
-    "next": "^15.5.29",
+    "next": "^16.5.0",
     "pg": "^8.23.0",
     "react": "19.2.8",
     "react-dom": "19.2.8",
@@ -40,7 +41,7 @@
     "@types/react-dom": "^19",
     "@types/sanitize-html": "^2.16.1",
     "eslint": "^9",
-    "eslint-config-next": "^15.5.29",
+    "eslint-config-next": "^16.5.0",
     "shadcn": "^4.24.1",
     "tailwindcss": "^4",
     "typescript": "^5"

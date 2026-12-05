@@ -41,8 +41,13 @@ export function NavProgress() {
   const search = useSearchParams().toString();
   const [state, setState] = useState<"idle" | "loading" | "slow">("idle");
 
-  // URL berubah = navigasi selesai
-  useEffect(() => setState("idle"), [pathname, search]);
+  // URL berubah = navigasi selesai (disesuaikan saat render, bukan di effect)
+  const url = `${pathname}?${search}`;
+  const [shownUrl, setShownUrl] = useState(url);
+  if (url !== shownUrl) {
+    setShownUrl(url);
+    setState("idle");
+  }
 
   useEffect(() => {
     function onClick(e: MouseEvent) {

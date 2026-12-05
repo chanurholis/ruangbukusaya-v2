@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { isValid, type Errors } from "@/lib/validation";
 
 /**
@@ -22,13 +22,18 @@ export function useForm<T extends Record<string, string>>(
     setValues((prev) => ({ ...prev, [key]: value }));
   }
 
-  useEffect(() => {
-    if (submitted) setErrors(validate(values));
-  }, [values, submitted]); // eslint-disable-line react-hooks/exhaustive-deps -- validate adalah fungsi murni statis
+  // Setelah submit pertama, validasi ulang tiap kali nilai berubah. Disesuaikan saat render (bukan di effect)
+  // agar tidak ada render ganda; error dari server (setErrors) bertahan sampai pengguna mengubah isian.
+  const [checkedValues, setCheckedValues] = useState(values);
+  if (submitted && values !== checkedValues) {
+    setCheckedValues(values);
+    setErrors(validate(values));
+  }
 
   /** Validasi semua; fokus ke field pertama yang salah. */
   function check() {
     setSubmitted(true);
+    setCheckedValues(values);
     const e = validate(values);
     setErrors(e);
     const firstKey = Object.keys(e)[0];

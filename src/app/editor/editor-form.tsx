@@ -14,11 +14,55 @@ import { ConfirmDialog } from "@/components/confirm-dialog";
 import { DeleteReviewButton } from "@/components/delete-review-button";
 import { useForm } from "@/hooks/use-form";
 import { validateReview, type ReviewInput } from "@/lib/validation";
+import type { Draft } from "@/lib/drafts";
+import { deleteDraft, saveDraft } from "./actions";
 import { cn } from "@/lib/utils";
 import type { Review } from "@/types/review";
 
 const LEGACY_DRAFT_KEY = "rbs:draft"; // dulu satu kunci untuk semua akun di perangkat
 const empty: ReviewInput = { title: "", excerpt: "", category: "", book_title: "", book_author: "", content: "", rating: "" };
+const hasText = (v: Partial<ReviewInput>) => !!(v.title?.trim() || v.excerpt?.trim() || v.content?.trim());
+
+/** Draf di localStorage: `{ data, updatedAt }`; format lama berupa objek isian saja (dianggap paling tua). */
+function readLocalDraft(key: string): Draft | null {
+  try {
+    const legacy = localStorage.getItem(LEGACY_DRAFT_KEY);
+    if (legacy && !localStorage.getItem(key)) localStorage.setItem(key, legacy);
+    localStorage.removeItem(LEGACY_DRAFT_KEY);
+    const raw = JSON.parse(localStorage.getItem(key) ?? "null");
+    if (!raw) return null;
+    return "data" in raw ? raw : { data: raw, updatedAt: 0 };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Isian awal editor ulasan baru: draf terbaru antara perangkat ini dan server, lalu data buku dari jurnal bacaan.
+ * Draf untuk buku lain tidak ditimpa prefill. Hanya jalan di browser (komponen ini dimuat tanpa SSR).
+ */
+function initialDraft(key: string, server: Draft | null, prefill?: Prefill) {
+  const local = readLocalDraft(key);
+  const draft = [local, server].filter((d): d is Draft => !!d && hasText(d.data)).sort((a, b) => b.updatedAt - a.updatedAt)[0];
+  const saved = { ...empty, ...draft?.data };
+  const otherBook = !!(prefill && draft && saved.book_title !== prefill.book_title);
+  return {
+    values: otherBook ? saved : { ...saved, ...prefill },
+    otherBook,
+    fromServer: !!draft && draft === server && draft.updatedAt > (local?.updatedAt ?? 0),
+    savedJson: draft === server ? JSON.stringify(server?.data) : "",
+  };
+}
+
+type Prefill = { book_title: string; book_author: string };
+
+const SAVE_NOTE: Record<SaveState, string> = {
+  idle: "Draf tersimpan otomatis.",
+  saving: "Menyimpan draf…",
+  saved: "Draf tersimpan, bisa dilanjutkan di perangkat lain.",
+  local: "Draf tersimpan di perangkat ini.",
+};
+type SaveState = "idle" | "saving" | "saved" | "local";
 
 /** Tulis ulasan baru, atau ubah ulasan milik sendiri bila `review` diberikan. `prefill` dari jurnal bacaan (?judul=&penulis=). */
 export function EditorForm({
@@ -27,16 +71,21 @@ export function EditorForm({
   categories,
   review,
   prefill,
+  serverDraft = null,
+  canUpload = false,
 }: {
   userId: string;
   authorName: string;
   categories: string[];
   review?: Review;
-  prefill?: { book_title: string; book_author: string };
+  prefill?: Prefill;
+  serverDraft?: Draft | null;
+  canUpload?: boolean;
 }) {
   const draftKey = `rbs:draft:${userId}`;
   const router = useRouter();
   const editing = !!review;
+  const [init] = useState(() => (editing ? null : initialDraft(draftKey, serverDraft, prefill)));
   const form = useForm<ReviewInput>(
     review
       ? {
@@ -48,45 +97,50 @@ export function EditorForm({
           book_author: review.book_author ?? "",
           rating: review.rating ? String(review.rating) : "",
         }
-      : empty,
+      : init!.values,
     validateReview
   );
-  const [ready, setReady] = useState(editing);
   const [loading, setLoading] = useState(false);
   const [editorKey, setEditorKey] = useState(0);
+  const [saveState, setSaveState] = useState<SaveState>("idle");
+  const savedJson = useRef(init?.savedJson ?? "");
   const excerptRef = useRef<HTMLTextAreaElement>(null);
-  const { values, errors, setValues } = form;
+  const { values, errors } = form;
 
-  // Draf ulasan baru tersimpan otomatis di browser (per akun), agar tulisan tidak hilang saat tab tertutup
+  useEffect(() => {
+    if (init?.otherBook) toast.info("Draf sebelumnya dipulihkan. Buang draf untuk mulai mengulas buku ini.");
+    else if (init?.fromServer) toast.info("Draf dari perangkat lain dipulihkan.");
+  }, [init]);
+
+  // Draf ulasan baru tersimpan otomatis: langsung di perangkat ini, dan ke server setelah jeda mengetik
   useEffect(() => {
     if (editing) return;
     try {
-      const legacy = localStorage.getItem(LEGACY_DRAFT_KEY);
-      if (legacy && !localStorage.getItem(draftKey)) localStorage.setItem(draftKey, legacy);
-      localStorage.removeItem(LEGACY_DRAFT_KEY);
-      const saved: Partial<ReviewInput> = JSON.parse(localStorage.getItem(draftKey) ?? "{}");
-      const hasDraft = !!(saved.title?.trim() || saved.content?.trim());
-      if (prefill && hasDraft && saved.book_title !== prefill.book_title) {
-        // Jangan timpa draf yang sedang ditulis untuk buku lain
-        toast.info("Draf sebelumnya dipulihkan. Buang draf untuk mulai mengulas buku ini.");
-        setValues({ ...empty, ...saved });
-      } else {
-        setValues({ ...empty, ...saved, ...prefill });
+      localStorage.setItem(draftKey, JSON.stringify({ data: values, updatedAt: Date.now() }));
+    } catch {}
+    const json = JSON.stringify(values);
+    if (!hasText(values) || json === savedJson.current) return;
+    const timer = setTimeout(async () => {
+      setSaveState("saving");
+      try {
+        const result = await saveDraft(values);
+        if (!result.ok) return setSaveState("local");
+        savedJson.current = json;
+        setSaveState("saved");
+      } catch {
+        setSaveState("local"); // offline: tetap aman di perangkat ini
       }
-    } catch {}
-    setReady(true);
-  }, [editing, setValues, draftKey]); // eslint-disable-line react-hooks/exhaustive-deps -- prefill hanya dipakai sekali saat mount
-  useEffect(() => {
-    if (!ready || editing) return;
-    try {
-      localStorage.setItem(draftKey, JSON.stringify(values));
-    } catch {}
-  }, [values, ready, editing, draftKey]);
+    }, 1500);
+    return () => clearTimeout(timer);
+  }, [values, editing, draftKey]);
 
   function discardDraft() {
     try {
       localStorage.removeItem(draftKey);
     } catch {}
+    deleteDraft().catch(() => {});
+    savedJson.current = "";
+    setSaveState("idle");
     form.reset({ ...empty, ...prefill });
     setEditorKey((k) => k + 1); // Tiptap tidak membaca ulang `content`, jadi pasang ulang editornya
     toast.success("Draf dibuang.");
@@ -142,7 +196,7 @@ export function EditorForm({
         <Link href={editing ? "/account/reviews" : "/"} className="btn-circle" aria-label="Kembali">
           <ChevronLeft className="size-6" aria-hidden />
         </Link>
-        <button type="submit" form="editor-form" disabled={loading || !ready} className="btn-pill">
+        <button type="submit" form="editor-form" disabled={loading} className="btn-pill">
           {submitLabel}
         </button>
       </div>
@@ -160,6 +214,7 @@ export function EditorForm({
             ) : (
               <>
                 Menulis sebagai <span className="text-foreground/80">{authorName}</span>
+                {saveState !== "idle" && <span className="lg:hidden"> · {saveState === "saving" ? "menyimpan…" : "draf tersimpan"}</span>}
               </>
             )}
           </p>
@@ -201,11 +256,11 @@ export function EditorForm({
         <aside className="mt-6 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:mt-0">
           <div className="space-y-4 lg:sticky lg:top-24">
             <div className="hidden space-y-2 lg:block">
-              <button type="submit" disabled={loading || !ready} className="btn-pill h-11 w-full">
+              <button type="submit" disabled={loading} className="btn-pill h-11 w-full">
                 {submitLabel}
               </button>
-              <p className="text-center text-xs text-muted-foreground">
-                {editing ? "Tautan ulasan tidak berubah." : "Draf tersimpan otomatis di perangkat ini."}
+              <p className="text-center text-xs text-muted-foreground" aria-live="polite">
+                {editing ? "Tautan ulasan tidak berubah." : SAVE_NOTE[saveState]}
               </p>
             </div>
 
@@ -264,8 +319,7 @@ export function EditorForm({
             {review?.id ? (
               <DeleteReviewButton id={review.id} title={review.title} redirectTo="/account/reviews" label="Hapus ulasan" className="w-full justify-center" />
             ) : (
-              ready &&
-              (values.title || values.content) && (
+              hasText(values) && (
                 <ConfirmDialog
                   title="Buang draf?"
                   description="Judul, ringkasan dan isi yang belum diterbitkan akan dihapus dari perangkat ini."
@@ -283,15 +337,14 @@ export function EditorForm({
         </aside>
 
         <div className="mt-4 md:mt-6 lg:col-start-1 lg:row-start-2 lg:mt-8">
-          {ready && (
-            <RichEditor
-              key={editorKey}
-              content={values.content}
-              onChange={(html) => form.set("content", html)}
-              invalid={!!errors.content}
-              placeholder="Mulai tulis ulasanmu… (tips: ketik ## untuk subjudul, - untuk daftar, > untuk kutipan)"
-            />
-          )}
+          <RichEditor
+            key={editorKey}
+            content={values.content}
+            onChange={(html) => form.set("content", html)}
+            invalid={!!errors.content}
+            canUpload={canUpload}
+            placeholder="Mulai tulis ulasanmu… (tips: ketik ## untuk subjudul, - untuk daftar, > untuk kutipan)"
+          />
           <FieldError name="content" message={errors.content} />
         </div>
       </form>

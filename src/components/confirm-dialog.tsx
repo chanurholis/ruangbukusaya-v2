@@ -46,7 +46,7 @@ export function ConfirmDialog({
             type="button"
             disabled={busy}
             onClick={confirm}
-            className="inline-flex h-10 items-center rounded-full bg-destructive px-4 text-sm font-semibold text-white transition-opacity hover:opacity-90 disabled:opacity-50"
+            className="inline-flex h-10 items-center rounded-full bg-destructive px-4 text-sm font-semibold text-white dark:bg-red-700 transition-opacity hover:opacity-90 disabled:opacity-50"
           >
             {busy ? "Memproses…" : confirmLabel}
           </button>

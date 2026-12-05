@@ -20,22 +20,12 @@ const sanitizeOptions: sanitizeHtml.IOptions = {
 
 /** Kolom untuk daftar ulasan; tanpa `content` agar query ringan. */
 export const SUMMARY_COLUMNS =
-  "r.id, r.slug, r.title, r.date, r.excerpt, r.author, r.user_id, r.book_title, r.book_author, r.rating, r.category, r.updated_at";
+  "r.id, r.slug, r.title, r.date, r.excerpt, r.author, r.user_id, r.book_title, r.book_author, r.book_id, r.rating, r.category, r.updated_at";
 
 /** Batas ulasan baru per pengguna per jam (cegah spam). */
 export const REVIEWS_PER_HOUR = 5;
 
-export function slugify(text: string, fallback = "ulasan") {
-  return (
-    text
-      .normalize("NFD") // pisahkan diakritik lalu buang
-      .replace(/[̀-ͯ]/g, "")
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, "-")
-      .replace(/^-+|-+$/g, "")
-      .slice(0, 80) || fallback
-  );
-}
+export { slugify } from "@/lib/slug";
 
 /** Body JSON → input bersih + error validasi (server adalah sumber kebenaran). */
 export function parseReview(body: Record<string, unknown>) {
@@ -60,8 +50,8 @@ export const plainText = (html: string) =>
 export const getReview = cache(async (slug: string): Promise<Review | null> => {
   if (!db) return null;
   const { rows } = await db.query<Review>(
-    `select r.*, u.avatar as author_avatar, u.username as author_username
-       from reviews r left join "user" u on u.id = r.user_id
+    `select r.*, u.avatar as author_avatar, u.username as author_username, b.slug as book_slug
+       from reviews r left join "user" u on u.id = r.user_id left join books b on b.id = r.book_id
       where r.slug = $1`,
     [slug]
   );

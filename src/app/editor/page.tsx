@@ -2,7 +2,9 @@ import { redirect } from "next/navigation";
 import type { Metadata } from "next";
 import { getUser } from "@/lib/auth";
 import { getCategories } from "@/lib/reviews";
-import { EditorForm } from "./editor-form";
+import { getDraft } from "@/lib/drafts";
+import { uploadsEnabled } from "@/lib/storage";
+import { EditorClient } from "./editor-client";
 
 export const metadata: Metadata = { title: "Tulis ulasan", robots: { index: false } };
 
@@ -19,5 +21,15 @@ export default async function EditorPage({ searchParams }: Props) {
   // Dari jurnal bacaan: "Tulis ulasan" pada buku yang selesai mengisi data buku
   const prefill = judul ? { book_title: judul.slice(0, 150), book_author: (penulis ?? "").slice(0, 100) } : undefined;
 
-  return <EditorForm userId={user.id} authorName={user.name} categories={await getCategories()} prefill={prefill} />;
+  const [categories, serverDraft] = await Promise.all([getCategories(), getDraft(user.id)]);
+  return (
+    <EditorClient
+      userId={user.id}
+      authorName={user.name}
+      categories={categories}
+      prefill={prefill}
+      serverDraft={serverDraft}
+      canUpload={uploadsEnabled()}
+    />
+  );
 }

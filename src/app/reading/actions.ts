@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
 import { getUser } from "@/lib/auth";
 import { today } from "@/lib/reading";
+import { writeReviewPath } from "@/lib/urls";
 import {
   isValid,
   toPositiveInt,
@@ -19,8 +20,6 @@ export type ActionResult<K extends string = string> =
   | { ok: false; message?: string; errors?: Errors<K> };
 
 /** /editor dengan judul & penulis buku terisi (alur jurnal → ulasan). */
-const reviewLink = (title: string, author: string | null) =>
-  `/editor?${new URLSearchParams({ judul: title, ...(author && { penulis: author }) })}`;
 
 async function requireUser() {
   const user = await getUser();
@@ -96,7 +95,7 @@ export async function addLog(input: LogInput) {
     // Sampai halaman terakhir → otomatis selesai
     if (book.total_pages && page === book.total_pages && book.status === "reading") {
       await db.query("update readings set status = 'finished', finished_on = $1 where id = $2", [input.date, input.reading_id]);
-      return done(`Selamat! Kamu menamatkan “${book.title}” 🎉`, reviewLink(book.title, book.author));
+      return done(`Selamat! Kamu menamatkan “${book.title}” 🎉`, writeReviewPath(book.title, book.author));
     }
     return done("Bacaan tercatat. Terus pertahankan! 📖");
   });
@@ -110,7 +109,7 @@ export async function finishBook(id: string) {
       [today(), id, user.id]
     );
     return rows[0]
-      ? done("Buku ditandai selesai 🎉", reviewLink(rows[0].title, rows[0].author))
+      ? done("Buku ditandai selesai 🎉", writeReviewPath(rows[0].title, rows[0].author))
       : { ok: false, message: "Buku tidak ditemukan." };
   });
 }

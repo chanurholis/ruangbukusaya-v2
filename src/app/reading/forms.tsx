@@ -17,6 +17,7 @@ import { COVERS, validateBook, validateLog, type BookInput, type LogInput } from
 import type { Reading } from "@/lib/reading";
 import { cn } from "@/lib/utils";
 import { addBook, addLog, deleteBook, deleteLog, finishBook, reopenBook, updateBook, type ActionResult } from "./actions";
+import { writeReviewPath } from "@/lib/urls";
 
 /** Jalankan server action + tampilkan toast (dengan tombol "Tulis ulasan" bila buku baru selesai). */
 function useRun() {
@@ -259,7 +260,7 @@ export function BookActions({ book, today }: { book: Reading; today: string }) {
         <>
           {/* Alur jurnal → ulasan: data buku langsung terisi di editor */}
           <Link
-            href={`/editor?${new URLSearchParams({ judul: title, ...(book.author && { penulis: book.author }) })}`}
+            href={writeReviewPath(title, book.author)}
             className={cn(chip, "border-primary/30 bg-secondary text-primary hover:bg-secondary/70")}
           >
             <SquarePen className="size-3.5" aria-hidden />

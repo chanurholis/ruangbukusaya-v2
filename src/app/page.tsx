@@ -9,6 +9,7 @@ import { BookCover } from "@/components/reading";
 import { JsonLd } from "@/components/json-ld";
 import { formatDate, jakartaIso } from "@/lib/utils";
 import type { ReviewSummary } from "@/types/review";
+import { categoryPath } from "@/lib/urls";
 
 export const revalidate = 60;
 
@@ -137,7 +138,7 @@ export default async function HomePage() {
             {categories.map((c) => (
               <Link
                 key={c.category}
-                href={`/reviews?category=${encodeURIComponent(c.category)}`}
+                href={categoryPath(c.category)}
                 className="inline-flex items-center gap-2 rounded-full border border-border px-4 py-2 text-sm font-semibold transition-colors hover:border-primary/40 hover:bg-secondary hover:text-primary"
               >
                 {c.category}
@@ -167,7 +168,7 @@ export default async function HomePage() {
         </section>
       )}
 
-      <section className="mt-12 overflow-hidden rounded-3xl bg-gradient-to-br from-primary to-blue-900 p-6 text-white md:mt-16 md:flex md:items-center md:justify-between md:gap-8 md:p-10">
+      <section className="mt-12 overflow-hidden rounded-3xl bg-gradient-to-br from-brand to-blue-900 p-6 text-white md:mt-16 md:flex md:items-center md:justify-between md:gap-8 md:p-10">
         <div className="max-w-lg">
           <h2 className="text-xl font-extrabold tracking-tight md:text-3xl">Punya bacaan yang berkesan?</h2>
           <p className="mt-2 text-sm leading-relaxed text-white/80 md:text-base">
@@ -175,7 +176,7 @@ export default async function HomePage() {
           </p>
         </div>
         <div className="mt-5 flex flex-wrap gap-3 md:mt-0 md:shrink-0">
-          <Link href="/editor" className="inline-flex h-10 items-center gap-2 rounded-full bg-white px-5 text-[15px] font-semibold text-primary shadow-sm transition-opacity hover:opacity-90">
+          <Link href="/editor" className="inline-flex h-10 items-center gap-2 rounded-full bg-white px-5 text-[15px] font-semibold text-brand shadow-sm transition-opacity hover:opacity-90">
             <SquarePen className="size-4" aria-hidden />
             Tulis ulasan
           </Link>

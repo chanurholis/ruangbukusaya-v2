@@ -16,18 +16,33 @@ export const coverClasses: Record<CoverKey, string> = {
   arang: "from-slate-500 to-slate-800",
 };
 
-export function BookCover({ title, color, className }: { title: string; color?: string | null; className?: string }) {
+export function BookCover({
+  title,
+  color,
+  className,
+  size = "sm",
+}: {
+  title: string;
+  color?: string | null;
+  className?: string;
+  /** sm: daftar (w-12); lg: sampul besar di halaman buku */
+  size?: "sm" | "lg";
+}) {
+  const lg = size === "lg";
   return (
     <div
       aria-hidden
       className={cn(
-        "relative flex w-12 shrink-0 items-end overflow-hidden rounded-md bg-gradient-to-br p-1.5 shadow-md shadow-black/10",
-        "aspect-[2/3] before:absolute before:inset-y-0 before:left-1 before:w-px before:bg-white/25",
+        "relative flex shrink-0 items-end overflow-hidden bg-gradient-to-br shadow-md shadow-black/10",
+        "aspect-[2/3] before:absolute before:inset-y-0 before:w-px before:bg-white/25",
+        lg ? "w-28 rounded-lg p-3 before:left-2 md:w-36" : "w-12 rounded-md p-1.5 before:left-1",
         coverClasses[coverOf(title, color)],
         className
       )}
     >
-      <span className="line-clamp-3 text-[7px] font-bold uppercase leading-tight text-white/90">{title}</span>
+      <span className={cn("line-clamp-4 font-bold uppercase leading-tight text-white/90", lg ? "text-[13px] md:text-[15px]" : "text-[7px]")}>
+        {title}
+      </span>
     </div>
   );
 }
@@ -112,11 +127,11 @@ export function StatCards({ stats, className }: { stats: ReadingStats; className
         : stats.streak > 0
           ? "Baca hari ini agar tidak putus!"
           : `Rekor terbaik: ${stats.longest} hari`,
-      accent: stats.streak > 0 ? "text-orange-500 bg-orange-50" : "text-muted-foreground bg-muted",
+      accent: stats.streak > 0 ? "text-orange-500 bg-orange-50 dark:text-orange-400 dark:bg-orange-500/15" : "text-muted-foreground bg-muted",
     },
     { icon: CalendarDays, value: stats.daysThisYear, label: "hari membaca", hint: "tahun ini", accent: "text-primary bg-secondary" },
-    { icon: BookCheck, value: stats.finishedThisYear, label: "buku selesai", hint: "tahun ini", accent: "text-emerald-600 bg-emerald-50" },
-    { icon: NotebookPen, value: stats.sessions, label: "sesi tercatat", hint: "sepanjang waktu", accent: "text-violet-600 bg-violet-50" },
+    { icon: BookCheck, value: stats.finishedThisYear, label: "buku selesai", hint: "tahun ini", accent: "text-emerald-600 bg-emerald-50 dark:text-emerald-400 dark:bg-emerald-500/15" },
+    { icon: NotebookPen, value: stats.sessions, label: "sesi tercatat", hint: "sepanjang waktu", accent: "text-violet-600 bg-violet-50 dark:text-violet-400 dark:bg-violet-500/15" },
   ];
   return (
     <div className={cn("grid grid-cols-2 gap-3", className)}>
@@ -176,7 +191,7 @@ export function StreakCard({ stats, className }: { stats: ReadingStats; classNam
     <section
       className={cn(
         "rounded-2xl border p-5",
-        hot ? "border-orange-200 bg-gradient-to-br from-orange-50 via-amber-50 to-background" : "border-border bg-background",
+        hot ? "border-orange-200 bg-gradient-to-br from-orange-50 via-amber-50 to-background dark:border-orange-500/25 dark:from-orange-500/15 dark:via-amber-500/5" : "border-border bg-background",
         className
       )}
     >
@@ -198,7 +213,7 @@ export function StreakCard({ stats, className }: { stats: ReadingStats; classNam
             <span
               className={cn(
                 "mt-1 flex aspect-square items-center justify-center rounded-full text-base",
-                c.count > 0 ? "bg-white shadow-sm shadow-orange-200" : "bg-black/[0.04]",
+                c.count > 0 ? "bg-white shadow-sm shadow-orange-200 dark:bg-orange-500/20 dark:shadow-none" : "bg-foreground/[0.05]",
                 c.day === today && "ring-2 ring-primary/40"
               )}
               title={`${formatDay(c.day, true)}: ${c.count > 0 ? "membaca" : "tidak membaca"}`}

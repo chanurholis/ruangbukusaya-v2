@@ -195,7 +195,7 @@ export function DeleteAccountForm({ needsPassword }: { needsPassword: boolean })
       <button
         type="submit"
         disabled={loading || !ready}
-        className="inline-flex h-10 items-center rounded-full bg-destructive px-5 text-sm font-semibold text-white transition-opacity hover:opacity-90 disabled:opacity-40"
+        className="inline-flex h-10 items-center rounded-full bg-destructive px-5 text-sm font-semibold text-white dark:bg-red-700 transition-opacity hover:opacity-90 disabled:opacity-40"
       >
         {loading ? "Menghapus…" : "Hapus akun permanen"}
       </button>

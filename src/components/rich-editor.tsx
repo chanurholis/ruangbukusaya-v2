@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useRef, useState } from "react";
 import { EditorContent, useEditor, useEditorState, type Editor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import Image from "@tiptap/extension-image";
@@ -14,6 +14,7 @@ import {
   Italic,
   Link2,
   List,
+  Loader2,
   ListOrdered,
   Minus,
   Quote,
@@ -21,6 +22,7 @@ import {
   Strikethrough,
   Underline,
   Undo2,
+  Upload,
   type LucideIcon,
 } from "lucide-react";
 import { Input } from "@/components/ui/input";
@@ -28,6 +30,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { FieldError } from "@/components/field-error";
 import { cn, readMinutes } from "@/lib/utils";
 import { countWords } from "@/lib/validation";
+import { UPLOAD_ACCEPT, uploadImage } from "@/lib/upload-client";
 
 type Tool = {
   label: string;
@@ -36,28 +39,52 @@ type Tool = {
   active?: (e: Editor) => boolean;
 };
 
-// ponytail: gambar hanya lewat URL https (belum ada upload); pasang Vercel Blob bila perlu
 type Prompt = "link" | "image";
 
-/** Dialog URL untuk tautan & gambar (pengganti window.prompt). */
-function UrlDialog({ kind, editor, onClose }: { kind: Prompt | null; editor: Editor | null; onClose: () => void }) {
-  const [url, setUrl] = useState("");
+/** Dialog URL untuk tautan & gambar (pengganti window.prompt). Gambar bisa juga diunggah dari perangkat. */
+function UrlDialog({
+  kind,
+  editor,
+  onClose,
+  canUpload,
+}: {
+  kind: Prompt | null;
+  editor: Editor | null;
+  onClose: () => void;
+  canUpload: boolean;
+}) {
+  return (
+    <Dialog open={!!kind} onOpenChange={(open) => !open && onClose()}>
+      <DialogContent className="p-5 sm:max-w-md">
+        {/* Isi dialog dipasang ulang tiap dibuka, jadi state awalnya selalu segar */}
+        {kind && editor && <UrlForm kind={kind} editor={editor} onClose={onClose} canUpload={canUpload} />}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function UrlForm({ kind, editor, onClose, canUpload }: { kind: Prompt; editor: Editor; onClose: () => void; canUpload: boolean }) {
+  const link = kind === "link";
+  // Tautan: isi awal dengan href tautan yang sedang dipilih
+  const [url, setUrl] = useState(() => (link ? ((editor.getAttributes("link").href as string | undefined) ?? "") : ""));
   const [alt, setAlt] = useState("");
   const [error, setError] = useState("");
-  const link = kind === "link";
+  const [uploading, setUploading] = useState(false);
+  const fileRef = useRef<HTMLInputElement>(null);
 
-  // Isi awal tiap kali dialog dibuka: href tautan yang sedang dipilih
-  useEffect(() => {
-    if (!kind || !editor) return;
-    setUrl(kind === "link" ? ((editor.getAttributes("link").href as string | undefined) ?? "") : "");
-    setAlt("");
+  async function upload(file: File) {
+    setUploading(true);
     setError("");
-  }, [kind, editor]);
+    const result = await uploadImage(file);
+    setUploading(false);
+    if (!result.ok) return setError(result.message);
+    setUrl(result.url);
+    if (!alt) setAlt(file.name.replace(/\.[a-z0-9]+$/i, "").replace(/[-_]+/g, " ").slice(0, 120));
+  }
 
   function submit(e: React.FormEvent) {
     e.preventDefault();
     e.stopPropagation(); // jangan ikut submit form ulasan
-    if (!editor) return;
     const value = url.trim();
     if (link) {
       const chain = editor.chain().focus().extendMarkRange("link");
@@ -65,70 +92,100 @@ function UrlDialog({ kind, editor, onClose }: { kind: Prompt | null; editor: Edi
       else if (!/^(https?:\/\/|mailto:)/i.test(value)) return setError("Awali dengan https:// atau mailto:");
       else chain.setLink({ href: value }).run();
     } else {
-      if (!/^https:\/\/\S+$/i.test(value)) return setError("Alamat gambar harus diawali https://");
+      if (!/^https:\/\/\S+$/i.test(value)) return setError(canUpload ? "Unggah gambar atau tempel alamat https://" : "Alamat gambar harus diawali https://");
       editor.chain().focus().setImage({ src: value, alt: alt.trim() || undefined }).run();
     }
     onClose();
   }
 
   return (
-    <Dialog open={!!kind} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="p-5 sm:max-w-md">
-        <DialogHeader>
-          <DialogTitle className="text-lg font-extrabold">{link ? "Tautan" : "Sisipkan gambar"}</DialogTitle>
-          <DialogDescription>
-            {link ? "Tempel alamat tautan. Kosongkan untuk menghapus tautan." : "Tempel alamat gambar (https://…). Teks alternatif membantu pembaca layar dan mesin pencari."}
-          </DialogDescription>
-        </DialogHeader>
-        <form noValidate onSubmit={submit} className="space-y-4">
+    <>
+      <DialogHeader>
+        <DialogTitle className="text-lg font-extrabold">{link ? "Tautan" : "Sisipkan gambar"}</DialogTitle>
+        <DialogDescription>
+          {link
+            ? "Tempel alamat tautan. Kosongkan untuk menghapus tautan."
+            : `${canUpload ? "Unggah dari perangkat atau tempel" : "Tempel"} alamat gambar (https://…). Teks alternatif membantu pembaca layar dan mesin pencari.`}
+        </DialogDescription>
+      </DialogHeader>
+      <form noValidate onSubmit={submit} className="space-y-4">
+        {!link && canUpload && (
           <div>
-            <label htmlFor="url-dialog" className="text-[13px] font-semibold text-foreground/80">
-              Alamat {link ? "tautan" : "gambar"}
-            </label>
-            <Input
-              id="url-dialog"
-              value={url}
+            <input
+              ref={fileRef}
+              type="file"
+              accept={UPLOAD_ACCEPT}
+              className="sr-only"
+              tabIndex={-1}
+              aria-hidden
               onChange={(e) => {
-                setUrl(e.target.value);
-                setError("");
+                const file = e.target.files?.[0];
+                e.target.value = ""; // file yang sama bisa dipilih lagi
+                if (file) upload(file);
               }}
-              inputMode="url"
-              autoComplete="off"
-              placeholder="https://"
-              aria-invalid={error ? true : undefined}
-              aria-describedby={error ? "url-dialog-error" : undefined}
-              className="mt-1"
             />
-            <FieldError name="url-dialog" message={error} />
-          </div>
-          {!link && (
-            <div>
-              <label htmlFor="alt-dialog" className="text-[13px] font-semibold text-foreground/80">
-                Teks alternatif <span className="font-normal text-muted-foreground">(opsional)</span>
-              </label>
-              <Input id="alt-dialog" value={alt} onChange={(e) => setAlt(e.target.value)} placeholder="mis. Sampul novel Laut Bercerita" className="mt-1" />
-            </div>
-          )}
-          <div className="flex justify-end gap-2">
-            {link && editor?.isActive("link") && (
-              <button
-                type="button"
-                onClick={() => {
-                  editor.chain().focus().extendMarkRange("link").unsetLink().run();
-                  onClose();
-                }}
-                className="mr-auto inline-flex h-10 items-center rounded-full px-3 text-sm font-semibold text-destructive hover:bg-muted"
-              >
-                Hapus tautan
-              </button>
-            )}
-            <button type="submit" className="btn-pill">
-              {link ? "Simpan tautan" : "Sisipkan"}
+            <button
+              type="button"
+              disabled={uploading}
+              onClick={() => fileRef.current?.click()}
+              className="flex w-full items-center justify-center gap-2 rounded-xl border border-dashed border-border px-4 py-5 text-sm font-semibold text-foreground/80 transition-colors hover:bg-muted disabled:opacity-60"
+            >
+              {uploading ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Upload className="size-4" aria-hidden />}
+              {uploading ? "Mengunggah…" : "Unggah dari perangkat"}
             </button>
+            {url && /^https:\/\//.test(url) && !uploading && (
+              // eslint-disable-next-line @next/next/no-img-element -- pratinjau URL bebas, bukan aset halaman
+              <img src={url} alt="" className="mt-3 max-h-40 rounded-lg border border-border object-contain" />
+            )}
           </div>
-        </form>
-      </DialogContent>
-    </Dialog>
+        )}
+        <div>
+          <label htmlFor="url-dialog" className="text-[13px] font-semibold text-foreground/80">
+            Alamat {link ? "tautan" : "gambar"}
+          </label>
+          <Input
+            id="url-dialog"
+            value={url}
+            onChange={(e) => {
+              setUrl(e.target.value);
+              setError("");
+            }}
+            inputMode="url"
+            autoComplete="off"
+            placeholder="https://"
+            aria-invalid={error ? true : undefined}
+            aria-describedby={error ? "url-dialog-error" : undefined}
+            className="mt-1"
+          />
+          <FieldError name="url-dialog" message={error} />
+        </div>
+        {!link && (
+          <div>
+            <label htmlFor="alt-dialog" className="text-[13px] font-semibold text-foreground/80">
+              Teks alternatif <span className="font-normal text-muted-foreground">(opsional)</span>
+            </label>
+            <Input id="alt-dialog" value={alt} onChange={(e) => setAlt(e.target.value)} placeholder="mis. Sampul novel Laut Bercerita" className="mt-1" />
+          </div>
+        )}
+        <div className="flex justify-end gap-2">
+          {link && editor.isActive("link") && (
+            <button
+              type="button"
+              onClick={() => {
+                editor.chain().focus().extendMarkRange("link").unsetLink().run();
+                onClose();
+              }}
+              className="mr-auto inline-flex h-10 items-center rounded-full px-3 text-sm font-semibold text-destructive hover:bg-muted"
+            >
+              Hapus tautan
+            </button>
+          )}
+          <button type="submit" className="btn-pill" disabled={uploading}>
+            {link ? "Simpan tautan" : "Sisipkan"}
+          </button>
+        </div>
+      </form>
+    </>
   );
 }
 
@@ -167,11 +224,14 @@ export function RichEditor({
   onChange,
   placeholder,
   invalid,
+  canUpload = false,
 }: {
   content: string;
   onChange: (html: string) => void;
   placeholder?: string;
   invalid?: boolean;
+  /** Tombol unggah gambar hanya muncul bila penyimpanan sudah dikonfigurasi di server */
+  canUpload?: boolean;
 }) {
   const editor = useEditor({
     immediatelyRender: false,
@@ -257,7 +317,7 @@ export function RichEditor({
         {words} kata · ±{readMinutes(words)} mnt baca
       </p>
 
-      <UrlDialog kind={prompt} editor={editor} onClose={() => setPrompt(null)} />
+      <UrlDialog kind={prompt} editor={editor} onClose={() => setPrompt(null)} canUpload={canUpload} />
     </div>
   );
 }

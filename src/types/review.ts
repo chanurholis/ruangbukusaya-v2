@@ -11,6 +11,8 @@ export type Review = {
   author_username?: string | null;
   book_title?: string | null;
   book_author?: string | null;
+  book_id?: string | null; // diisi trigger dari book_title/book_author
+  book_slug?: string | null; // join dari tabel books
   rating?: number | null;
   category?: string | null;
   created_at?: Date | string;

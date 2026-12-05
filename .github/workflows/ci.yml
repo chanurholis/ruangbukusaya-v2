@@ -8,6 +8,18 @@ on:
 jobs:
   check:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: ruangbukusaya
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      NEXT_TELEMETRY_DISABLED: 1
+      BETTER_AUTH_SECRET: ci-only-secret-not-used-in-production
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -18,8 +30,13 @@ jobs:
       - run: npm run lint
       - run: npx tsc --noEmit
       - run: npm run check
-      # Tanpa DATABASE_URL: build memakai mode tanpa database (db = null)
+      # Tanpa DATABASE_URL: build harus tetap jalan dalam mode tanpa database (db = null)
+      - run: npm run build
+      # Migrasi dari database kosong + data contoh, lalu sekali lagi untuk memastikan tidak ada yang tertunda
+      - run: npm run db:migrate -- --seed && npm run db:migrate -- --status
+        env:
+          DATABASE_URL: postgres://postgres:postgres@localhost:5432/ruangbukusaya
+      # Build dengan database: halaman statis & sitemap benar-benar menjalankan query-nya
       - run: npm run build
         env:
-          NEXT_TELEMETRY_DISABLED: 1
-          BETTER_AUTH_SECRET: ci-only-secret-not-used-in-production
+          DATABASE_URL: postgres://postgres:postgres@localhost:5432/ruangbukusaya

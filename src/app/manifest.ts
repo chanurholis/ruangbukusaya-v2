@@ -1,7 +1,7 @@
 import type { MetadataRoute } from "next";
 import { SITE_DESCRIPTION, SITE_NAME } from "@/lib/constants";
 
-// Bisa dipasang ke layar utama (PWA ringan, tanpa service worker): jurnal bacaan jadi satu ketukan.
+// Bisa dipasang ke layar utama: jurnal bacaan jadi satu ketukan. Ulasan yang pernah dibuka tetap bisa dibaca offline (public/sw.js).
 export default function manifest(): MetadataRoute.Manifest {
   return {
     name: SITE_NAME,

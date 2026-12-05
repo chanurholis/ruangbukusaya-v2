@@ -13,6 +13,8 @@ import {
   isValid,
 } from "../src/lib/validation.ts";
 import { formatDate, jakartaIso, readMinutes } from "../src/lib/utils.ts";
+import { slugify } from "../src/lib/slug.ts";
+import { sniffImage } from "../src/lib/image-type.ts";
 
 assert.equal(addDays("2026-02-28", 1), "2026-03-01");
 assert.equal(addDays("2026-01-01", -1), "2025-12-31");
@@ -74,5 +76,19 @@ assert.equal(streakBadge(7, 7).emoji, "⚡");
 assert.equal(streakBadge(0, 5).emoji, "😴");
 assert.equal(streakBadge(0, 0).emoji, "📚");
 assert.equal(streakBadge(31, 31).emoji, "👑");
+
+// slug (dipakai URL ulasan, buku & kategori)
+assert.equal(slugify("Fiksi Sejarah"), "fiksi-sejarah");
+assert.equal(slugify("Café Kopi: Seri #2!"), "cafe-kopi-seri-2");
+assert.equal(slugify("???", "lainnya"), "lainnya");
+
+// tanda tangan file gambar
+const bytes = (...a) => new Uint8Array(a.flatMap((x) => (typeof x === "string" ? [...x].map((c) => c.charCodeAt(0)) : x)));
+assert.equal(sniffImage(bytes([0xff, 0xd8, 0xff, 0xe0])), "jpg");
+assert.equal(sniffImage(bytes([0x89], "PNG", [0x0d, 0x0a, 0x1a, 0x0a])), "png");
+assert.equal(sniffImage(bytes("GIF89a")), "gif");
+assert.equal(sniffImage(bytes("RIFF", [0, 0, 0, 0], "WEBPVP8 ")), "webp");
+assert.equal(sniffImage(bytes("<svg onload=alert(1)>")), null);
+assert.equal(sniffImage(bytes("RIFF", [0, 0, 0, 0], "WAVE")), null);
 
 console.log("check OK");

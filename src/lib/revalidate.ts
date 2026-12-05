@@ -4,6 +4,10 @@ import { revalidatePath } from "next/cache";
 export function revalidateReviews(...slugs: string[]) {
   revalidatePath("/");
   revalidatePath("/reviews");
+  revalidatePath("/reviews/page/[page]", "page");
+  revalidatePath("/categories/[slug]", "layout"); // halaman 1 & halaman berikutnya
+  revalidatePath("/books");
+  revalidatePath("/books/[slug]", "layout"); // halaman buku + gambar OG-nya
   revalidatePath("/author/[username]", "page");
   revalidatePath("/sitemap.xml");
   revalidatePath("/feed.xml");

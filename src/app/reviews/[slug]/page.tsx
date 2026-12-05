@@ -10,6 +10,7 @@ import { ShareButton } from "@/components/share-button";
 import { Avatar } from "@/components/avatar";
 import { JsonLd } from "@/components/json-ld";
 import type { Metadata } from "next";
+import { bookPath, categoryPath } from "@/lib/urls";
 
 export const revalidate = 60;
 
@@ -67,7 +68,7 @@ export default async function ReviewDetailPage({ params }: Props) {
           breadcrumbLd([
             { name: "Beranda", path: "/" },
             { name: "Ulasan", path: "/reviews" },
-            ...(review.category ? [{ name: review.category, path: `/reviews?category=${encodeURIComponent(review.category)}` }] : []),
+            ...(review.category ? [{ name: review.category, path: categoryPath(review.category) }] : []),
             { name: review.title, path: `/reviews/${review.slug}` },
           ]),
         ]}
@@ -92,7 +93,7 @@ export default async function ReviewDetailPage({ params }: Props) {
             <>
               <li aria-hidden>/</li>
               <li>
-                <Link href={`/reviews?category=${encodeURIComponent(review.category)}`} className="hover:text-foreground">
+                <Link href={categoryPath(review.category)} className="hover:text-foreground">
                   {review.category}
                 </Link>
               </li>
@@ -104,7 +105,7 @@ export default async function ReviewDetailPage({ params }: Props) {
       <header className="max-w-3xl pt-5 md:pt-8 lg:pt-6">
         <p className="kicker text-primary">
           {review.category ? (
-            <Link href={`/reviews?category=${encodeURIComponent(review.category)}`} className="hover:underline">
+            <Link href={categoryPath(review.category)} className="hover:underline">
               {category}
             </Link>
           ) : (
@@ -123,7 +124,13 @@ export default async function ReviewDetailPage({ params }: Props) {
             <p className="flex items-start gap-2 text-sm text-muted-foreground lg:order-2 lg:border-t lg:border-border lg:pt-4">
               <BookOpen className="mt-0.5 size-4 shrink-0" aria-hidden />
               <span>
-                <em className="text-foreground/80">{review.book_title}</em>
+                {review.book_slug ? (
+                  <Link href={bookPath(review.book_slug)} className="text-foreground/80 underline decoration-border underline-offset-2 hover:text-primary hover:decoration-primary">
+                    <em>{review.book_title}</em>
+                  </Link>
+                ) : (
+                  <em className="text-foreground/80">{review.book_title}</em>
+                )}
                 {review.book_author && (
                   <>
                     <span className="lg:hidden"> · </span>

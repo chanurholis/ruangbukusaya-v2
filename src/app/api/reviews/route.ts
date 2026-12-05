@@ -5,6 +5,7 @@ import { parseReview, REVIEWS_PER_HOUR, slugify } from "@/lib/reviews";
 import { revalidateReviews } from "@/lib/revalidate";
 import { isValid } from "@/lib/validation";
 import { jakartaNow } from "@/lib/utils";
+import { deleteDraftOf } from "@/lib/drafts";
 
 export async function POST(request: NextRequest) {
   if (!db) {
@@ -42,7 +43,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const base = slugify(input.title);
+    const base = slugify(input.title).replace(/^page$/, "page-ulasan"); // /reviews/page/* milik paginasi arsip
     const values = [
       input.title,
       jakartaNow(),
@@ -73,6 +74,7 @@ export async function POST(request: NextRequest) {
 
     if (!slug) throw new Error(`slug bentrok: ${base}`);
 
+    await deleteDraftOf(user.id); // draf sudah terbit
     revalidateReviews(slug);
 
     return NextResponse.json(

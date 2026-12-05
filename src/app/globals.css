@@ -26,6 +26,7 @@
   --color-popover: var(--popover);
   --color-card-foreground: var(--card-foreground);
   --color-card: var(--card);
+  --color-brand: var(--brand);
   --radius-sm: calc(var(--radius) * 0.6);
   --radius-md: calc(var(--radius) * 0.8);
   --radius-lg: var(--radius);
@@ -55,7 +56,32 @@
   --border: #e6e6e6;
   --input: #e0e0e0;
   --ring: #2196F3;
+  /* Biru merek yang sama di kedua tema: latar CTA/avatar bergradasi dengan teks putih */
+  --brand: #1976D2;
   --radius: 0.75rem;
+}
+
+/* Tema gelap: kelas .dark di <html> (skrip di layout.tsx, pilihan di src/lib/theme.ts).
+   Primary lebih terang (blue 300) agar tautan & tombol tetap kontras di latar gelap. */
+.dark {
+  --background: #121212;
+  --foreground: #e6e6e6;
+  --card: #181818;
+  --card-foreground: #e6e6e6;
+  --popover: #1c1c1c;
+  --popover-foreground: #e6e6e6;
+  --primary: #64B5F6;
+  --primary-foreground: #0b1a2b;
+  --secondary: #15293d;
+  --secondary-foreground: #bbdefb;
+  --muted: #1f1f1f;
+  --muted-foreground: #a3a3a3;
+  --accent: #242424;
+  --accent-foreground: #e6e6e6;
+  --destructive: #ef5350;
+  --border: #2b2b2b;
+  --input: #363636;
+  --ring: #64B5F6;
 }
 
 @layer base {
@@ -102,6 +128,9 @@
   background: var(--background);
   box-shadow: 0 1px 4px rgb(0 0 0 / 0.08);
   transition: background-color 0.2s;
+  &:is(.dark *) {
+    box-shadow: 0 1px 4px rgb(0 0 0 / 0.5);
+  }
   &:hover {
     background: var(--muted);
   }
@@ -121,6 +150,9 @@
   font-weight: 600;
   box-shadow: 0 1px 4px rgb(25 118 210 / 0.3);
   transition: opacity 0.2s;
+  &:is(.dark *) {
+    box-shadow: none;
+  }
   &:hover {
     opacity: 0.9;
   }

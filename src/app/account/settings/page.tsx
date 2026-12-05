@@ -4,6 +4,7 @@ import type { Metadata } from "next";
 import { ChevronLeft } from "lucide-react";
 import { db } from "@/lib/db";
 import { getUser } from "@/lib/auth";
+import { ThemeToggle } from "@/components/theme-toggle";
 import { DeleteAccountForm, JournalVisibility, NameForm, PasswordForm } from "./forms";
 
 export const metadata: Metadata = { title: "Pengaturan akun", robots: { index: false } };
@@ -53,6 +54,10 @@ export default async function SettingsPage() {
           description="Atur apakah streak, heatmap dan buku yang sedang kamu baca tampil di profil publik. Catatan bacaan selalu privat."
         >
           <JournalVisibility initial={journal_public} username={user.username ?? ""} />
+        </Section>
+
+        <Section title="Tampilan" description="Pilih tema terang, gelap, atau ikuti pengaturan perangkat. Tersimpan di perangkat ini.">
+          <ThemeToggle showLabels />
         </Section>
 
         <Section
