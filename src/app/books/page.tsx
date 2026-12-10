@@ -5,7 +5,7 @@ import { getReviewedBooks } from "@/lib/books";
 import { OG_BASE, OG_IMAGE } from "@/lib/constants";
 import { breadcrumbLd } from "@/lib/seo";
 import { bookPath } from "@/lib/urls";
-import { BookCover } from "@/components/reading";
+import { BookCover } from "@/components/book-cover";
 import { JsonLd } from "@/components/json-ld";
 
 export const revalidate = 60;
@@ -41,7 +41,8 @@ export default async function BooksPage() {
         <ul className="mt-8 grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
           {books.map((book) => (
             <li key={book.id} className="group relative">
-              <BookCover title={book.title} size="lg" className="w-full md:w-full" />
+              {/* Varian 400 px cukup untuk kartu; alt kosong karena judul tertulis di bawahnya */}
+              <BookCover title={book.title} bookSlug={book.slug} edition={book.cover_edition} size="lg" variant="card" alt="" className="w-full md:w-full" />
               <h2 className="mt-3 line-clamp-2 text-[15px] font-bold leading-snug">
                 <Link href={bookPath(book.slug)} className="after:absolute after:inset-0 group-hover:text-primary">
                   {book.title}

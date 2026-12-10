@@ -11,7 +11,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { FieldError } from "@/components/field-error";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { SearchSelect } from "@/components/search-select";
-import { BookCover, coverClasses } from "@/components/reading";
+import { CoverPlaceholder, coverClasses } from "@/components/reading";
 import { useForm } from "@/hooks/use-form";
 import { COVERS, validateBook, validateLog, type BookInput, type LogInput } from "@/lib/validation";
 import type { Reading } from "@/lib/reading";
@@ -137,7 +137,7 @@ function CoverPicker({ title, value, onChange }: { title: string; value: string;
     <fieldset>
       <legend className="text-[13px] font-semibold text-foreground/80">Warna sampul</legend>
       <div className="mt-2 flex items-center gap-4">
-        <BookCover title={title || "Judul buku"} color={value || null} className="w-12" />
+        <CoverPlaceholder title={title || "Judul buku"} color={value || null} className="w-12" />
         <div className="flex flex-wrap gap-2">
           {COVERS.map((c) => (
             <label key={c} className="relative cursor-pointer" title={c}>

@@ -2,6 +2,7 @@
 import { SITE_DESCRIPTION, SITE_NAME, SITE_URL } from "@/lib/constants";
 import { jakartaIso } from "@/lib/utils";
 import { authorPath, bookPath, reviewPath } from "@/lib/urls";
+import { coverUrl, type Cover } from "@/lib/cdn";
 import type { BookDetail } from "@/lib/books";
 import type { Review, ReviewSummary } from "@/types/review";
 
@@ -46,8 +47,9 @@ export function breadcrumbLd(items: { name: string; path: string }[]) {
   };
 }
 
-/** Ulasan buku → `Review` (bisa tampil dengan bintang di Google); tanpa judul buku → `BlogPosting`. */
-export function reviewLd(review: Review, wordCount: number) {
+/** Ulasan buku → `Review` (bisa tampil dengan bintang di Google); tanpa judul buku → `BlogPosting`.
+ *  `cover`: sampul RBS CDN buku yang diulas, dipakai sebagai `image` buku (JPG asli, PRD F5). */
+export function reviewLd(review: Review, wordCount: number, cover?: Cover | null) {
   const url = absolute(reviewPath(review.slug));
   const author = {
     "@type": "Person",
@@ -80,6 +82,7 @@ export function reviewLd(review: Review, wordCount: number) {
     itemReviewed: {
       "@type": "Book",
       name: review.book_title,
+      ...(cover && { image: coverUrl(cover) }),
       ...(review.book_slug && { "@id": `${absolute(bookPath(review.book_slug))}#book`, url: absolute(bookPath(review.book_slug)) }),
       ...(review.book_author && { author: { "@type": "Person", name: review.book_author } }),
     },
@@ -106,8 +109,8 @@ export function profileLd(user: { name: string; username: string; status: string
   };
 }
 
-/** Halaman buku → `Book` dengan rating rata-rata dan ulasan-ulasannya. */
-export function bookLd(book: BookDetail, reviews: ReviewSummary[]) {
+/** Halaman buku → `Book` dengan rating rata-rata dan ulasan-ulasannya; `image` = sampul RBS CDN bila ada. */
+export function bookLd(book: BookDetail, reviews: ReviewSummary[], cover?: Cover | null) {
   const url = absolute(bookPath(book.slug));
   return {
     "@context": "https://schema.org",
@@ -115,7 +118,7 @@ export function bookLd(book: BookDetail, reviews: ReviewSummary[]) {
     "@id": `${url}#book`,
     name: book.title,
     url,
-    image: `${url}/opengraph-image`,
+    image: cover ? [coverUrl(cover), `${url}/opengraph-image`] : `${url}/opengraph-image`,
     ...(book.author && { author: { "@type": "Person", name: book.author } }),
     ...(book.avg_rating &&
       book.rating_count > 0 && {

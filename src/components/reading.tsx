@@ -16,7 +16,8 @@ export const coverClasses: Record<CoverKey, string> = {
   arang: "from-slate-500 to-slate-800",
 };
 
-export function BookCover({
+/** Sampul tipografis (gradien + judul): cadangan bila buku belum ada di RBS CDN, dan pratinjau warna di jurnal. */
+export function CoverPlaceholder({
   title,
   color,
   className,
@@ -64,15 +65,18 @@ export function BookCard({
   reading: r,
   today,
   actions,
+  cover,
 }: {
   reading: Reading;
   today: string;
   actions?: React.ReactNode;
+  /** Sampul CDN dari halaman server (<BookCover>); tanpa ini tampil sampul tipografis. */
+  cover?: React.ReactNode;
 }) {
   const pct = progressOf(r);
   return (
     <article className="flex gap-4 rounded-2xl border border-border bg-background p-4 transition-shadow hover:shadow-md hover:shadow-black/5">
-      <BookCover title={r.title} color={r.cover} className="w-14" />
+      {cover ?? <CoverPlaceholder title={r.title} color={r.cover} className="w-14" />}
       <div className="min-w-0 flex-1">
         <h3 className="line-clamp-2 font-bold leading-snug tracking-tight">{r.title}</h3>
         {r.author && <p className="truncate text-sm text-muted-foreground">{r.author}</p>}

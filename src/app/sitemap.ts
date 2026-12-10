@@ -4,6 +4,9 @@ import { SITE_URL } from "@/lib/constants";
 import { jakartaIso } from "@/lib/utils";
 import { getReviewedBooks } from "@/lib/books";
 import { authorPath, bookPath, categoryPath, reviewPath } from "@/lib/urls";
+import { getCoverIndex } from "@/lib/cover-index";
+import { coverUrl, pickCover } from "@/lib/cdn";
+import { slugify } from "@/lib/slug";
 
 // Dibuat ulang paling lama tiap jam (dan langsung setelah ulasan diterbitkan, lihat lib/revalidate.ts).
 // Tanpa ini sitemap dibekukan saat build dan ulasan baru tidak pernah masuk sampai deploy berikutnya.
@@ -20,9 +23,11 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     ];
   }
 
-  const [reviews, authors, categories, books] = await Promise.all([
-    db.query<{ slug: string; date: string; updated_at: Date | null }>(
-      "select slug, date, updated_at from reviews order by date desc"
+  const [reviews, authors, categories, books, covers] = await Promise.all([
+    db.query<{ slug: string; date: string; updated_at: Date | null; book_title: string | null; cover_image: string | null; book_slug: string | null; cover_edition: string | null }>(
+      `select r.slug, r.date, r.updated_at, r.book_title, r.cover_image, b.slug as book_slug, b.cover_edition
+         from reviews r left join books b on b.id = r.book_id
+        order by r.date desc`
     ),
     // Hanya profil yang punya ulasan (profil kosong diberi noindex)
     db.query<{ username: string; date: string }>(
@@ -34,7 +39,14 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       "select category, max(date) as date from reviews where category is not null group by category"
     ),
     getReviewedBooks(5000),
+    getCoverIndex(),
   ]);
+
+  // Sitemap gambar: sampul RBS CDN (JPG asli) di halaman ulasan & buku, agar ikut terindeks Google Images (PRD F5).
+  const images = (ref: { bookSlug?: string | null; title?: string | null; edition?: string | null; image?: string | null }) => {
+    const cover = pickCover(covers, { ...ref, bookSlug: ref.bookSlug || (ref.title ? slugify(ref.title, "") : null) });
+    return cover ? { images: [coverUrl(cover)] } : {};
+  };
 
   const latest = reviews.rows[0] ? lastmod(reviews.rows[0].date, reviews.rows[0].updated_at) : undefined;
 
@@ -47,6 +59,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       lastModified: lastmod(r.date, r.updated_at),
       changeFrequency: "monthly" as const,
       priority: 0.7,
+      ...(r.book_title && images({ bookSlug: r.book_slug, title: r.book_title, edition: r.cover_edition, image: r.cover_image })),
     })),
     ...categories.rows.map((c) => ({
       url: `${SITE_URL}${categoryPath(c.category)}`,
@@ -59,6 +72,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       lastModified: b.last_updated ?? undefined,
       changeFrequency: "weekly" as const,
       priority: 0.6,
+      ...images({ bookSlug: b.slug, edition: b.cover_edition }),
     })),
     ...authors.rows.map((a) => ({
       url: `${SITE_URL}${authorPath(a.username)}`,

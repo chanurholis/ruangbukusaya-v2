@@ -2,6 +2,7 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { coverHex, coverOf } from "@/lib/covers";
+import { coverSources, type Cover } from "@/lib/cdn";
 
 export const OG_SIZE = { width: 1200, height: 630 };
 export const BLUE = "#1976D2";
@@ -94,6 +95,36 @@ export function OgBrand({ domain }: { domain: string }) {
         <span style={{ fontSize: 26, fontWeight: 800, color: INK }}>Ruang Buku Saya</span>
         <span style={{ fontSize: 20, color: MUTED }}>{domain}</span>
       </div>
+    </div>
+  );
+}
+
+/** JPG sampul RBS CDN sebagai data URI (Satori tidak bisa merender WebP; JPG-lah yang didukung).
+ *  Diambil dengan batas waktu dan cadangan proxy; null bila gagal, sehingga gambar OG tetap jadi dengan sampul tipografis. */
+export async function ogCoverData(cover: Cover | null): Promise<string | null> {
+  if (!cover) return null;
+  for (const url of coverSources(cover, "jpg")) {
+    try {
+      const res = await fetch(url, { next: { revalidate: 86400 }, signal: AbortSignal.timeout(4000) });
+      if (!res.ok || !res.headers.get("content-type")?.startsWith("image/jpeg")) continue;
+      return `data:image/jpeg;base64,${Buffer.from(await res.arrayBuffer()).toString("base64")}`;
+    } catch {
+      // coba sumber berikutnya
+    }
+  }
+  return null;
+}
+
+/** Sampul untuk gambar OG: foto sampul CDN bila ada, selain itu sampul tipografis (OgCover). */
+export function OgBookCover({ title, cover, data, width }: { title: string; cover: Cover | null; data: string | null; width: number }) {
+  if (!cover || !data) return <OgCover title={title} width={width} />;
+  // JPG asli berupa kanvas persegi berbingkai putih; dipotong di tengah ke rasio sampul sebenarnya (trimmed_size).
+  const height = Math.min(Math.round((width * cover.height) / cover.width), 500);
+  const w = Math.round((height * cover.width) / cover.height);
+  return (
+    <div style={{ display: "flex", width: w, height, overflow: "hidden", borderRadius: 10, boxShadow: "0 24px 48px rgba(13, 71, 161, 0.25)" }}>
+      {/* eslint-disable-next-line @next/next/no-img-element -- Satori hanya mengenal <img> */}
+      <img src={data} width={w} height={height} alt="" style={{ width: w, height, objectFit: "cover" }} />
     </div>
   );
 }

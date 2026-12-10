@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { getUser } from "@/lib/auth";
 import { parseReview } from "@/lib/reviews";
+import { canonicalCoverImage } from "@/lib/cover-index";
 import { revalidateReviews } from "@/lib/revalidate";
 import { isValid } from "@/lib/validation";
 
@@ -41,10 +42,21 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
     const { rows } = await db.query<{ slug: string }>(
       `update reviews
           set title = $1, excerpt = $2, content = $3, book_title = $4, book_author = $5, category = $6, rating = $7,
-              updated_at = now()
+              cover_image = $10, updated_at = now()
         where id = $8 and user_id = $9
         returning slug`,
-      [input.title, input.excerpt, input.content, input.book_title || null, input.book_author || null, input.category || "Ulasan", rating, id, user.id]
+      [
+        input.title,
+        input.excerpt,
+        input.content,
+        input.book_title || null,
+        input.book_author || null,
+        input.category || "Ulasan",
+        rating,
+        id,
+        user.id,
+        await canonicalCoverImage(input.cover_image, input.book_title),
+      ]
     );
     if (!rows[0]) {
       return NextResponse.json({ success: false, message: "Ulasan tidak ditemukan." }, { status: 404 });

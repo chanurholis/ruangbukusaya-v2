@@ -9,6 +9,7 @@ export type Book = {
   slug: string;
   title: string;
   author: string | null;
+  cover_edition: string | null; // edisi sampul RBS CDN pilihan (slug CDN); null = edisi utama
   review_count: number;
   rating_count: number;
   avg_rating: number | null; // 1 desimal
@@ -19,7 +20,7 @@ export type Book = {
 export type BookDetail = Book & { reading_now: number; finished: number };
 
 // Agregat ulasan per buku. Pembaca dihitung anonim dan hanya dari jurnal publik (sama seperti beranda).
-const BOOK_COLUMNS = `b.id, b.slug, b.title, b.author,
+const BOOK_COLUMNS = `b.id, b.slug, b.title, b.author, b.cover_edition,
   count(r.id)::int as review_count,
   count(r.rating)::int as rating_count,
   round(avg(r.rating), 1)::float as avg_rating,

@@ -3,7 +3,8 @@ import type { Metadata } from "next";
 import { BookPlus, Library, Quote } from "lucide-react";
 import { getUser } from "@/lib/auth";
 import { getLogs, getReadingStats, getReadings, today as getToday, type ReadingLog } from "@/lib/reading";
-import { BookCard, BookCover, Heatmap, StatCards, relativeDay } from "@/components/reading";
+import { BookCard, Heatmap, StatCards, relativeDay } from "@/components/reading";
+import { ReadingCover } from "@/components/book-cover";
 import { formatDay } from "@/lib/utils";
 import { BookActions, BookForm, DeleteLogButton, LogForm } from "./forms";
 
@@ -79,7 +80,7 @@ export default async function ReadingPage({ searchParams }: { searchParams: Prom
             <SectionTitle count={current.length}>Sedang dibaca</SectionTitle>
             <div className="grid gap-3 md:grid-cols-2">
               {current.map((r) => (
-                <BookCard key={r.id} reading={r} today={today} actions={<BookActions book={r} today={today} />} />
+                <BookCard key={r.id} reading={r} today={today} cover={<ReadingCover reading={r} />} actions={<BookActions book={r} today={today} />} />
               ))}
             </div>
             {addBook(current.length === 0)}
@@ -103,7 +104,7 @@ export default async function ReadingPage({ searchParams }: { searchParams: Prom
                     <ul className="mt-2 space-y-2">
                       {items.map((log) => (
                         <li key={log.id} className="flex gap-3 rounded-2xl border border-border bg-background p-3.5">
-                          <BookCover title={log.title} color={log.cover} className="w-8 p-1 [&>span]:hidden" />
+                          <ReadingCover reading={log} className="w-8 rounded" placeholderClassName="p-1 [&>span]:hidden" />
                           <div className="min-w-0 flex-1">
                             <div className="flex items-start gap-2">
                               <p className="min-w-0 flex-1 text-sm font-semibold leading-snug">
@@ -143,7 +144,7 @@ export default async function ReadingPage({ searchParams }: { searchParams: Prom
               <SectionTitle count={finished.length}>Selesai dibaca</SectionTitle>
               <div className="space-y-3">
                 {finished.map((r) => (
-                  <BookCard key={r.id} reading={r} today={today} actions={<BookActions book={r} today={today} />} />
+                  <BookCard key={r.id} reading={r} today={today} cover={<ReadingCover reading={r} />} actions={<BookActions book={r} today={today} />} />
                 ))}
               </div>
             </section>

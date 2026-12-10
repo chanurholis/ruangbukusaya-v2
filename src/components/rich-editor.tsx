@@ -31,6 +31,9 @@ import { FieldError } from "@/components/field-error";
 import { cn, readMinutes } from "@/lib/utils";
 import { countWords } from "@/lib/validation";
 import { UPLOAD_ACCEPT, uploadImage } from "@/lib/upload-client";
+import type { Cover } from "@/lib/cdn";
+import { Figure } from "@/components/editor-figure";
+import { CoverInsertForm } from "@/components/cover-picker";
 
 type Tool = {
   label: string;
@@ -41,29 +44,93 @@ type Tool = {
 
 type Prompt = "link" | "image";
 
-/** Dialog URL untuk tautan & gambar (pengganti window.prompt). Gambar bisa juga diunggah dari perangkat. */
+type ImageOptions = { canUpload: boolean; covers: Cover[]; bookTitle: string };
+
+/** Dialog URL untuk tautan & gambar (pengganti window.prompt). Gambar: sampul RBS CDN, unggahan, atau alamat https. */
 function UrlDialog({
   kind,
   editor,
   onClose,
-  canUpload,
-}: {
+  ...image
+}: ImageOptions & {
   kind: Prompt | null;
   editor: Editor | null;
   onClose: () => void;
-  canUpload: boolean;
 }) {
   return (
     <Dialog open={!!kind} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="p-5 sm:max-w-md">
+      <DialogContent className="max-h-[90dvh] overflow-y-auto p-5 sm:max-w-lg">
         {/* Isi dialog dipasang ulang tiap dibuka, jadi state awalnya selalu segar */}
-        {kind && editor && <UrlForm kind={kind} editor={editor} onClose={onClose} canUpload={canUpload} />}
+        {kind === "link" && editor && <UrlForm kind="link" editor={editor} onClose={onClose} canUpload={false} />}
+        {kind === "image" && editor && <ImageForm editor={editor} onClose={onClose} {...image} />}
       </DialogContent>
     </Dialog>
   );
 }
 
-function UrlForm({ kind, editor, onClose, canUpload }: { kind: Prompt; editor: Editor; onClose: () => void; canUpload: boolean }) {
+/** Dialog gambar: tab "Sampul CDN" (figure dengan kredit) dan tab unggah/alamat gambar. */
+function ImageForm({ editor, onClose, canUpload, covers, bookTitle }: ImageOptions & { editor: Editor; onClose: () => void }) {
+  const [tab, setTab] = useState<"cdn" | "url">(() => (covers.length && !editor.isActive("image") ? "cdn" : "url"));
+  const tabs = [
+    { id: "cdn", label: "Sampul CDN" },
+    { id: "url", label: canUpload ? "Unggah / tautan" : "Tautan gambar" },
+  ] as const;
+  return (
+    <>
+      <DialogHeader>
+        <DialogTitle className="text-lg font-extrabold">{editor.isActive("figure") ? "Ganti gambar" : "Sisipkan gambar"}</DialogTitle>
+        <DialogDescription>
+          {tab === "cdn"
+            ? "Pilih sampul buku dari RBS CDN. Kredit sumber sampul ditambahkan otomatis di bawah gambar."
+            : `${canUpload ? "Unggah dari perangkat atau tempel" : "Tempel"} alamat gambar (https://…). Teks alternatif membantu pembaca layar dan mesin pencari.`}
+        </DialogDescription>
+      </DialogHeader>
+      {covers.length > 0 && (
+        <div role="tablist" aria-label="Sumber gambar" className="flex gap-1 rounded-full bg-muted p-1">
+          {tabs.map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              role="tab"
+              id={`image-tab-${t.id}`}
+              aria-selected={tab === t.id}
+              aria-controls="image-tabpanel"
+              onClick={() => setTab(t.id)}
+              className={cn(
+                "h-8 flex-1 rounded-full text-[13px] font-semibold transition-colors",
+                tab === t.id ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"
+              )}
+            >
+              {t.label}
+            </button>
+          ))}
+        </div>
+      )}
+      <div role={covers.length ? "tabpanel" : undefined} id="image-tabpanel" aria-labelledby={covers.length ? `image-tab-${tab}` : undefined}>
+        {tab === "cdn" ? (
+          <CoverInsertForm covers={covers} editor={editor} initialQuery={bookTitle} onClose={onClose} />
+        ) : (
+          <UrlForm kind="image" editor={editor} onClose={onClose} canUpload={canUpload} bare />
+        )}
+      </div>
+    </>
+  );
+}
+
+function UrlForm({
+  kind,
+  editor,
+  onClose,
+  canUpload,
+  bare,
+}: {
+  kind: Prompt;
+  editor: Editor;
+  onClose: () => void;
+  canUpload: boolean;
+  /** Tanpa judul dialog (sudah ada di ImageForm). */
+  bare?: boolean;
+}) {
   const link = kind === "link";
   // Tautan: isi awal dengan href tautan yang sedang dipilih
   const [url, setUrl] = useState(() => (link ? ((editor.getAttributes("link").href as string | undefined) ?? "") : ""));
@@ -100,14 +167,16 @@ function UrlForm({ kind, editor, onClose, canUpload }: { kind: Prompt; editor: E
 
   return (
     <>
-      <DialogHeader>
-        <DialogTitle className="text-lg font-extrabold">{link ? "Tautan" : "Sisipkan gambar"}</DialogTitle>
-        <DialogDescription>
-          {link
-            ? "Tempel alamat tautan. Kosongkan untuk menghapus tautan."
-            : `${canUpload ? "Unggah dari perangkat atau tempel" : "Tempel"} alamat gambar (https://…). Teks alternatif membantu pembaca layar dan mesin pencari.`}
-        </DialogDescription>
-      </DialogHeader>
+      {!bare && (
+        <DialogHeader>
+          <DialogTitle className="text-lg font-extrabold">{link ? "Tautan" : "Sisipkan gambar"}</DialogTitle>
+          <DialogDescription>
+            {link
+              ? "Tempel alamat tautan. Kosongkan untuk menghapus tautan."
+              : `${canUpload ? "Unggah dari perangkat atau tempel" : "Tempel"} alamat gambar (https://…). Teks alternatif membantu pembaca layar dan mesin pencari.`}
+          </DialogDescription>
+        </DialogHeader>
+      )}
       <form noValidate onSubmit={submit} className="space-y-4">
         {!link && canUpload && (
           <div>
@@ -225,6 +294,8 @@ export function RichEditor({
   placeholder,
   invalid,
   canUpload = false,
+  covers = [],
+  bookTitle = "",
 }: {
   content: string;
   onChange: (html: string) => void;
@@ -232,6 +303,10 @@ export function RichEditor({
   invalid?: boolean;
   /** Tombol unggah gambar hanya muncul bila penyimpanan sudah dikonfigurasi di server */
   canUpload?: boolean;
+  /** Sampul RBS CDN untuk tab "Sampul CDN" di dialog gambar */
+  covers?: Cover[];
+  /** Judul buku yang diulas: kata kunci awal pencarian sampul */
+  bookTitle?: string;
 }) {
   const editor = useEditor({
     immediatelyRender: false,
@@ -242,6 +317,7 @@ export function RichEditor({
         link: { openOnClick: false, autolink: true, defaultProtocol: "https" },
       }),
       Image,
+      Figure,
       Placeholder.configure({ placeholder }),
     ],
     content,
@@ -317,7 +393,7 @@ export function RichEditor({
         {words} kata · ±{readMinutes(words)} mnt baca
       </p>
 
-      <UrlDialog kind={prompt} editor={editor} onClose={() => setPrompt(null)} canUpload={canUpload} />
+      <UrlDialog kind={prompt} editor={editor} onClose={() => setPrompt(null)} canUpload={canUpload} covers={covers} bookTitle={bookTitle} />
     </div>
   );
 }

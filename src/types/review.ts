@@ -13,6 +13,8 @@ export type Review = {
   book_author?: string | null;
   book_id?: string | null; // diisi trigger dari book_title/book_author
   book_slug?: string | null; // join dari tabel books
+  book_cover_edition?: string | null; // books.cover_edition: edisi sampul CDN pilihan untuk buku ini
+  cover_image?: string | null; // sampul CDN pilihan penulis ulasan; null = sampul buku
   rating?: number | null;
   category?: string | null;
   created_at?: Date | string;

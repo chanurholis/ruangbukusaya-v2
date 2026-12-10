@@ -1,7 +1,8 @@
 import { ImageResponse } from "next/og";
 import { getBook } from "@/lib/books";
+import { findCover } from "@/lib/cover-index";
 import { SITE_NAME, SITE_URL } from "@/lib/constants";
-import { BLUE, INK, MUTED, OG_SIZE, OgBrand, OgCover, Stars, ogFonts } from "@/lib/og";
+import { BLUE, INK, MUTED, OG_SIZE, OgBookCover, OgBrand, Stars, ogCoverData, ogFonts } from "@/lib/og";
 
 export const alt = `Ulasan buku di ${SITE_NAME}`;
 export const size = OG_SIZE;
@@ -15,6 +16,8 @@ export function generateStaticParams() {
 export default async function Image({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
   const [book, fonts] = await Promise.all([getBook(slug), ogFonts()]);
+  const cover = book ? await findCover({ title: book.title, bookSlug: book.slug, edition: book.cover_edition }) : null;
+  const coverData = await ogCoverData(cover);
   const title = book?.title ?? SITE_NAME;
   const titleSize = title.length > 60 ? 56 : title.length > 30 ? 66 : 80;
   const domain = new URL(SITE_URL).host;
@@ -66,7 +69,7 @@ export default async function Image({ params }: { params: Promise<{ slug: string
 
         {book && (
           <div style={{ display: "flex", alignItems: "center" }}>
-            <OgCover title={book.title} width={300} />
+            <OgBookCover title={book.title} cover={cover} data={coverData} width={300} />
           </div>
         )}
       </div>

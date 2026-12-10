@@ -1,7 +1,8 @@
 import { ImageResponse } from "next/og";
 import { getReview } from "@/lib/reviews";
+import { findCover } from "@/lib/cover-index";
 import { SITE_NAME, SITE_URL } from "@/lib/constants";
-import { BLUE, INK, MUTED, OG_SIZE, OgBrand, OgCover, Stars, ogFonts } from "@/lib/og";
+import { BLUE, INK, MUTED, OG_SIZE, OgBookCover, OgBrand, Stars, ogCoverData, ogFonts } from "@/lib/og";
 
 export const alt = `Ulasan buku di ${SITE_NAME}`;
 export const size = OG_SIZE;
@@ -15,6 +16,10 @@ export function generateStaticParams() {
 export default async function Image({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
   const [review, fonts] = await Promise.all([getReview(slug), ogFonts()]);
+  const cover = review?.book_title
+    ? await findCover({ title: review.book_title, bookSlug: review.book_slug, edition: review.book_cover_edition, image: review.cover_image })
+    : null;
+  const coverData = await ogCoverData(cover);
   const title = review?.title ?? SITE_NAME;
   const titleSize = title.length > 90 ? 50 : title.length > 55 ? 58 : 68;
   const domain = new URL(SITE_URL).host;
@@ -70,7 +75,7 @@ export default async function Image({ params }: { params: Promise<{ slug: string
 
         {review?.book_title && (
           <div style={{ display: "flex", alignItems: "center" }}>
-            <OgCover title={review.book_title} width={300} />
+            <OgBookCover title={review.book_title} cover={cover} data={coverData} width={300} />
           </div>
         )}
       </div>

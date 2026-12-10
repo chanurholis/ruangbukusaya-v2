@@ -48,7 +48,11 @@ export type ReviewInput = {
   book_title: string;
   book_author: string;
   rating: string; // "" (tanpa rating) atau "1"–"5"
+  cover_image: string; // "" = sampul buku otomatis; selain itu URL sampul RBS CDN pilihan penulis
 };
+
+/** URL sampul RBS CDN (jsDelivr, proxy, VM): ".../covers/<slug>[-cover|-400].jpg|webp". Padanan coverKeyFromUrl di lib/cdn.ts. */
+export const COVER_URL = /^https:\/\/[^\s"'<>]+\/covers\/[a-z0-9-]+\.(?:jpg|webp)$/;
 
 /** Jumlah kata dari HTML editor. */
 export const countWords = (html: string) => html.replace(/<[^>]*>/g, " ").split(/\s+/).filter(Boolean).length;
@@ -64,6 +68,7 @@ export function validateReview(v: ReviewInput) {
     book_title: first([v.book_title.length > 150, "Judul buku maksimal 150 karakter."]),
     book_author: first([v.book_author.length > 100, "Nama penulis maksimal 100 karakter."]),
     rating: first([!!v.rating && !/^[1-5]$/.test(v.rating), "Rating harus 1 sampai 5 bintang."]),
+    cover_image: first([!!v.cover_image && (v.cover_image.length > 300 || !COVER_URL.test(v.cover_image)), "Pilih sampul dari daftar RBS CDN."]),
   });
 }
 

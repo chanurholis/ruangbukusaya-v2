@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Star } from "lucide-react";
 import { formatDate, jakartaIso } from "@/lib/utils";
 import type { ReviewSummary } from "@/types/review";
-import { BookCover } from "@/components/reading";
+import { BookCover } from "@/components/book-cover";
 
 export function Rating({ value }: { value?: number | null }) {
   if (!value) return null;
@@ -41,7 +41,16 @@ export function ReviewItem({ review, grid = true, headingLevel: H = "h2" }: { re
           )}
         </p>
       </div>
-      {review.book_title && <BookCover title={review.book_title} className="mt-1 w-12 md:w-14" />}
+      {review.book_title && (
+        <BookCover
+          title={review.book_title}
+          bookSlug={review.book_slug}
+          edition={review.book_cover_edition}
+          image={review.cover_image}
+          alt=""
+          className="mt-1 w-12 md:w-14"
+        />
+      )}
     </article>
   );
 }

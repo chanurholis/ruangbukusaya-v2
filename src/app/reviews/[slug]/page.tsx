@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { BookOpen, ChevronLeft } from "lucide-react";
+import { ChevronLeft } from "lucide-react";
 import { OG_BASE } from "@/lib/constants";
 import { formatDate, jakartaIso, readMinutes } from "@/lib/utils";
 import { getRelatedReviews, getReview, plainText } from "@/lib/reviews";
@@ -9,6 +9,8 @@ import { Rating, ReviewList } from "@/components/review-item";
 import { ShareButton } from "@/components/share-button";
 import { Avatar } from "@/components/avatar";
 import { JsonLd } from "@/components/json-ld";
+import { BookCover, CoverCredit } from "@/components/book-cover";
+import { findCover } from "@/lib/cover-index";
 import type { Metadata } from "next";
 import { bookPath, categoryPath } from "@/lib/urls";
 
@@ -57,14 +59,17 @@ export default async function ReviewDetailPage({ params }: Props) {
 
   const wordCount = plainText(review.content).split(" ").filter(Boolean).length;
   const readTime = readMinutes(wordCount);
-  const related = await getRelatedReviews(review);
+  const coverRef = review.book_title
+    ? { title: review.book_title, bookSlug: review.book_slug, edition: review.book_cover_edition, image: review.cover_image }
+    : null;
+  const [related, cover] = await Promise.all([getRelatedReviews(review), coverRef ? findCover(coverRef) : null]);
   const category = review.category || "Ulasan Buku";
 
   return (
     <div className="site-container">
       <JsonLd
         data={[
-          reviewLd(review, wordCount),
+          reviewLd(review, wordCount, cover),
           breadcrumbLd([
             { name: "Beranda", path: "/" },
             { name: "Ulasan", path: "/reviews" },
@@ -120,25 +125,29 @@ export default async function ReviewDetailPage({ params }: Props) {
 
       <div className="lg:mt-10 lg:grid lg:grid-cols-[minmax(0,1fr)_17rem] lg:gap-16 lg:border-t lg:border-border lg:pt-10">
         <aside className="mt-4 flex flex-col gap-4 border-b border-border pb-5 md:mt-6 lg:sticky lg:top-24 lg:col-start-2 lg:row-start-1 lg:mt-0 lg:self-start lg:rounded-2xl lg:border lg:bg-muted/40 lg:p-5">
-          {review.book_title && (
-            <p className="flex items-start gap-2 text-sm text-muted-foreground lg:order-2 lg:border-t lg:border-border lg:pt-4">
-              <BookOpen className="mt-0.5 size-4 shrink-0" aria-hidden />
-              <span>
-                {review.book_slug ? (
-                  <Link href={bookPath(review.book_slug)} className="text-foreground/80 underline decoration-border underline-offset-2 hover:text-primary hover:decoration-primary">
-                    <em>{review.book_title}</em>
-                  </Link>
-                ) : (
-                  <em className="text-foreground/80">{review.book_title}</em>
-                )}
-                {review.book_author && (
-                  <>
-                    <span className="lg:hidden"> · </span>
-                    <span className="lg:block">{review.book_author}</span>
-                  </>
-                )}
-              </span>
-            </p>
+          {coverRef && (
+            <div className="flex items-start gap-3 text-sm text-muted-foreground lg:order-2 lg:border-t lg:border-border lg:pt-4">
+              {/* alt kosong: judul buku tertulis tepat di sebelahnya */}
+              <BookCover {...coverRef} alt="" className="w-12 lg:w-16" />
+              <div className="min-w-0">
+                <p>
+                  {review.book_slug ? (
+                    <Link href={bookPath(review.book_slug)} className="text-foreground/80 underline decoration-border underline-offset-2 hover:text-primary hover:decoration-primary">
+                      <em>{review.book_title}</em>
+                    </Link>
+                  ) : (
+                    <em className="text-foreground/80">{review.book_title}</em>
+                  )}
+                  {review.book_author && (
+                    <>
+                      <span className="lg:hidden"> · </span>
+                      <span className="lg:block">{review.book_author}</span>
+                    </>
+                  )}
+                </p>
+                {cover && <CoverCredit cover={cover} className="mt-1.5" />}
+              </div>
+            </div>
           )}
 
           <div className="flex items-center gap-3 lg:order-1">

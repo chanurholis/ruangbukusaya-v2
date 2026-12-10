@@ -5,6 +5,7 @@ import { getUser } from "@/lib/auth";
 import { getCategories } from "@/lib/reviews";
 import type { Review } from "@/types/review";
 import { uploadsEnabled } from "@/lib/storage";
+import { getCoverIndex } from "@/lib/cover-index";
 import { EditorClient } from "../editor-client";
 
 export const metadata: Metadata = { title: "Edit ulasan", robots: { index: false } };
@@ -22,5 +23,15 @@ export default async function EditReviewPage({ params }: { params: Promise<{ id:
   const { rows } = await db.query<Review>("select * from reviews where id = $1 and user_id = $2", [id, user.id]);
   if (!rows[0]) notFound();
 
-  return <EditorClient userId={user.id} authorName={user.name} categories={await getCategories()} review={rows[0]} canUpload={uploadsEnabled()} />;
+  const [categories, covers] = await Promise.all([getCategories(), getCoverIndex()]);
+  return (
+    <EditorClient
+      userId={user.id}
+      authorName={user.name}
+      categories={categories}
+      review={rows[0]}
+      canUpload={uploadsEnabled()}
+      covers={covers.all}
+    />
+  );
 }

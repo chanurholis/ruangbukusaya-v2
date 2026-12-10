@@ -7,6 +7,7 @@ import { getUserReviews } from "@/lib/reviews";
 import { getReadingStats, getReadings, today as getToday } from "@/lib/reading";
 import { Avatar } from "@/components/avatar";
 import { BookCard, Heatmap, StreakCard, relativeDay } from "@/components/reading";
+import { ReadingCover } from "@/components/book-cover";
 import { ReviewList } from "@/components/review-item";
 import { JsonLd } from "@/components/json-ld";
 import { OG_BASE, OG_IMAGE, SITE_NAME } from "@/lib/constants";
@@ -147,7 +148,7 @@ export default async function PublicProfilePage({ params }: { params: Promise<{ 
               {current.length > 0 ? (
                 <div className="grid gap-3 md:grid-cols-2">
                   {current.map((r) => (
-                    <BookCard key={r.id} reading={r} today={today} />
+                    <BookCard key={r.id} reading={r} today={today} cover={<ReadingCover reading={r} />} />
                   ))}
                 </div>
               ) : (

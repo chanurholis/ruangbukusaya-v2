@@ -6,6 +6,7 @@ import { revalidateReviews } from "@/lib/revalidate";
 import { isValid } from "@/lib/validation";
 import { jakartaNow } from "@/lib/utils";
 import { deleteDraftOf } from "@/lib/drafts";
+import { canonicalCoverImage } from "@/lib/cover-index";
 
 export async function POST(request: NextRequest) {
   if (!db) {
@@ -55,14 +56,15 @@ export async function POST(request: NextRequest) {
       input.book_author || null,
       input.category || "Ulasan",
       rating,
+      await canonicalCoverImage(input.cover_image, input.book_title),
     ];
 
     // Slug bentrok dengan ulasan lain → tambah sufiks acak, sekali coba ulang
     let slug = "";
     for (const candidate of [base, `${base}-${Date.now().toString(36)}`]) {
       const { rowCount } = await db.query(
-        `insert into reviews (slug, title, date, excerpt, content, author, user_id, book_title, book_author, category, rating)
-         values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+        `insert into reviews (slug, title, date, excerpt, content, author, user_id, book_title, book_author, category, rating, cover_image)
+         values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
          on conflict (slug) do nothing`,
         [candidate, ...values]
       );

@@ -5,7 +5,7 @@ import { db } from "@/lib/db";
 import { SITE_NAME, SITE_DESCRIPTION, FEED_TYPES, OG_BASE } from "@/lib/constants";
 import { SUMMARY_COLUMNS } from "@/lib/reviews";
 import { websiteLd } from "@/lib/seo";
-import { BookCover } from "@/components/reading";
+import { BookCover } from "@/components/book-cover";
 import { JsonLd } from "@/components/json-ld";
 import { formatDate, jakartaIso } from "@/lib/utils";
 import type { ReviewSummary } from "@/types/review";
@@ -30,9 +30,10 @@ async function getHome() {
     ),
     // Agregat tanpa nama pembaca: buku yang sedang dibaca di tracker (kecuali jurnal yang diprivatkan).
     // Judul & penulis dinormalisasi agar "Laut Bercerita" dan "laut bercerita " dihitung satu buku.
-    db.query<{ title: string; author: string | null; cover: string | null; readers: number }>(
-      `select min(r.title) as title, min(r.author) as author, min(r.cover) as cover, count(distinct r.user_id)::int as readers
-         from readings r join "user" u on u.id = r.user_id
+    db.query<{ title: string; author: string | null; cover: string | null; book_slug: string | null; cover_edition: string | null; readers: number }>(
+      `select min(r.title) as title, min(r.author) as author, min(r.cover) as cover, count(distinct r.user_id)::int as readers,
+              min(b.slug) as book_slug, min(b.cover_edition) as cover_edition
+         from readings r join "user" u on u.id = r.user_id left join books b on b.id = r.book_id
         where r.status = 'reading' and u.journal_public
         group by lower(trim(r.title)), lower(trim(coalesce(r.author, '')))
         order by readers desc, max(r.created_at) desc
@@ -85,7 +86,16 @@ export default async function HomePage() {
         <section className="mt-6 grid gap-8 md:mt-10 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] lg:gap-12">
           {/* Sorotan: ulasan terbaru */}
           <article className="relative flex flex-col gap-5 rounded-3xl bg-gradient-to-br from-secondary via-secondary/60 to-background p-5 sm:flex-row sm:items-center md:p-8 lg:flex-col lg:items-start">
-            {featured.book_title && <BookCover title={featured.book_title} className="w-20 md:w-28" />}
+            {featured.book_title && (
+              <BookCover
+                title={featured.book_title}
+                bookSlug={featured.book_slug}
+                edition={featured.book_cover_edition}
+                image={featured.cover_image}
+                preload
+                className="w-20 md:w-28"
+              />
+            )}
             <div className="min-w-0">
               <p className="kicker text-primary">Sorotan · {featured.category || "Ulasan"}</p>
               <h2 className="mt-2 text-2xl font-extrabold leading-tight tracking-tight md:text-[34px]">
@@ -122,7 +132,9 @@ export default async function HomePage() {
                         {r.author} · {formatDate(r.date)}
                       </p>
                     </div>
-                    {r.book_title && <BookCover title={r.book_title} className="w-9" />}
+                    {r.book_title && (
+                      <BookCover title={r.book_title} bookSlug={r.book_slug} edition={r.book_cover_edition} image={r.cover_image} alt="" className="w-9 rounded" />
+                    )}
                   </li>
                 ))}
               </ol>
@@ -155,7 +167,15 @@ export default async function HomePage() {
           <div className="-mx-4 mt-4 flex snap-x gap-4 overflow-x-auto px-4 pb-2 [scrollbar-width:none] md:mx-0 md:grid md:grid-cols-4 md:px-0 lg:grid-cols-8">
             {reading.map((b) => (
               <div key={`${b.title}-${b.author}`} className="w-28 shrink-0 snap-start md:w-auto">
-                <BookCover title={b.title} color={b.cover} className="w-full rounded-lg p-2.5 [&>span]:text-[10px]" />
+                <BookCover
+                  title={b.title}
+                  bookSlug={b.book_slug}
+                  edition={b.cover_edition}
+                  color={b.cover}
+                  alt=""
+                  className="w-full rounded-lg"
+                  placeholderClassName="p-2.5 [&>span]:text-[10px]"
+                />
                 <p className="mt-2 line-clamp-2 text-[13px] font-semibold leading-snug">{b.title}</p>
                 {b.author && <p className="truncate text-xs text-muted-foreground">{b.author}</p>}
                 <p className="mt-1 inline-flex items-center gap-1 text-[11px] font-medium text-primary">

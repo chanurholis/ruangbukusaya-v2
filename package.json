@@ -8,7 +8,8 @@
     "start": "next start",
     "lint": "eslint",
     "check": "node --no-warnings scripts/check.mjs",
-    "db:migrate": "node scripts/migrate.mjs"
+    "db:migrate": "node scripts/migrate.mjs",
+    "covers:snapshot": "node scripts/covers-snapshot.mjs"
   },
   "dependencies": {
     "@base-ui/react": "^1.7.0",

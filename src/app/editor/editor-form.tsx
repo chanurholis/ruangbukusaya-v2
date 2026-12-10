@@ -12,15 +12,17 @@ import { FieldError } from "@/components/field-error";
 import { SuggestInput } from "@/components/search-select";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { DeleteReviewButton } from "@/components/delete-review-button";
+import { CoverChoice } from "@/components/cover-picker";
 import { useForm } from "@/hooks/use-form";
 import { validateReview, type ReviewInput } from "@/lib/validation";
 import type { Draft } from "@/lib/drafts";
 import { deleteDraft, saveDraft } from "./actions";
 import { cn } from "@/lib/utils";
 import type { Review } from "@/types/review";
+import type { Cover } from "@/lib/cdn";
 
 const LEGACY_DRAFT_KEY = "rbs:draft"; // dulu satu kunci untuk semua akun di perangkat
-const empty: ReviewInput = { title: "", excerpt: "", category: "", book_title: "", book_author: "", content: "", rating: "" };
+const empty: ReviewInput = { title: "", excerpt: "", category: "", book_title: "", book_author: "", content: "", rating: "", cover_image: "" };
 const hasText = (v: Partial<ReviewInput>) => !!(v.title?.trim() || v.excerpt?.trim() || v.content?.trim());
 
 /** Draf di localStorage: `{ data, updatedAt }`; format lama berupa objek isian saja (dianggap paling tua). */
@@ -73,6 +75,7 @@ export function EditorForm({
   prefill,
   serverDraft = null,
   canUpload = false,
+  covers = [],
 }: {
   userId: string;
   authorName: string;
@@ -81,6 +84,8 @@ export function EditorForm({
   prefill?: Prefill;
   serverDraft?: Draft | null;
   canUpload?: boolean;
+  /** Sampul RBS CDN (manifest) untuk pilihan edisi sampul dan sisipan gambar */
+  covers?: Cover[];
 }) {
   const draftKey = `rbs:draft:${userId}`;
   const router = useRouter();
@@ -96,6 +101,7 @@ export function EditorForm({
           book_title: review.book_title ?? "",
           book_author: review.book_author ?? "",
           rating: review.rating ? String(review.rating) : "",
+          cover_image: review.cover_image ?? "",
         }
       : init!.values,
     validateReview
@@ -316,6 +322,8 @@ export function EditorForm({
               </div>
             </fieldset>
 
+            <CoverChoice covers={covers} bookTitle={values.book_title} value={values.cover_image} onChange={(v) => form.set("cover_image", v)} />
+
             {review?.id ? (
               <DeleteReviewButton id={review.id} title={review.title} redirectTo="/account/reviews" label="Hapus ulasan" className="w-full justify-center" />
             ) : (
@@ -343,6 +351,8 @@ export function EditorForm({
             onChange={(html) => form.set("content", html)}
             invalid={!!errors.content}
             canUpload={canUpload}
+            covers={covers}
+            bookTitle={values.book_title}
             placeholder="Mulai tulis ulasanmu… (tips: ketik ## untuk subjudul, - untuk daftar, > untuk kutipan)"
           />
           <FieldError name="content" message={errors.content} />

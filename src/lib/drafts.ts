@@ -12,6 +12,7 @@ export const DRAFT_LIMITS: Record<keyof ReviewInput, number> = {
   book_title: 300,
   book_author: 200,
   rating: 1,
+  cover_image: 300,
   content: 300_000,
 };
 

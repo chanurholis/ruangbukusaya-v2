@@ -6,6 +6,7 @@ import { getUser } from "@/lib/auth";
 import { getUserReviews } from "@/lib/reviews";
 import { getReadingStats, getReadings, today as getToday } from "@/lib/reading";
 import { BookCard, Heatmap, StatCards, StreakCard } from "@/components/reading";
+import { ReadingCover } from "@/components/book-cover";
 import { MyReviewRow } from "@/components/my-review-row";
 import { SignOutButton } from "@/components/auth-forms";
 import { Avatar } from "@/components/avatar";
@@ -78,7 +79,7 @@ export default async function ProfilePage() {
             {current.length > 0 ? (
               <div className="grid gap-3 md:grid-cols-2">
                 {current.map((r) => (
-                  <BookCard key={r.id} reading={r} today={today} />
+                  <BookCard key={r.id} reading={r} today={today} cover={<ReadingCover reading={r} />} />
                 ))}
               </div>
             ) : (

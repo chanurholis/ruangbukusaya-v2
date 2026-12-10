@@ -6,7 +6,8 @@ import { getBook, getBookReviews } from "@/lib/books";
 import { OG_BASE } from "@/lib/constants";
 import { bookLd, breadcrumbLd } from "@/lib/seo";
 import { bookPath, writeReviewPath } from "@/lib/urls";
-import { BookCover } from "@/components/reading";
+import { BookCover, CoverCredit } from "@/components/book-cover";
+import { findCover } from "@/lib/cover-index";
 import { ReviewList } from "@/components/review-item";
 import { ShareButton } from "@/components/share-button";
 import { JsonLd } from "@/components/json-ld";
@@ -46,7 +47,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function BookPage({ params }: Props) {
   const book = await getBook((await params).slug);
   if (!book) notFound();
-  const reviews = await getBookReviews(book.id);
+  const coverRef = { title: book.title, bookSlug: book.slug, edition: book.cover_edition };
+  const [reviews, cover] = await Promise.all([getBookReviews(book.id), findCover(coverRef)]);
 
   const readers = [
     book.reading_now && `${book.reading_now} sedang membaca`,
@@ -57,7 +59,7 @@ export default async function BookPage({ params }: Props) {
     <div className="site-container max-w-3xl">
       <JsonLd
         data={[
-          bookLd(book, reviews),
+          bookLd(book, reviews, cover),
           breadcrumbLd([
             { name: "Beranda", path: "/" },
             { name: "Buku", path: "/books" },
@@ -74,7 +76,8 @@ export default async function BookPage({ params }: Props) {
       </div>
 
       <header className="mt-6 flex gap-5 md:gap-8">
-        <BookCover title={book.title} size="lg" />
+        {/* Gambar utama halaman (LCP): dimuat lebih dulu, alt lengkap untuk pencarian gambar */}
+        <BookCover {...coverRef} size="lg" preload />
         <div className="min-w-0 flex-1 self-center">
           <p className="kicker text-primary">Buku</p>
           <h1 className="mt-1.5 text-2xl font-extrabold leading-tight tracking-tight md:text-4xl">{book.title}</h1>
@@ -103,6 +106,7 @@ export default async function BookPage({ params }: Props) {
               </div>
             )}
           </dl>
+          {cover && <CoverCredit cover={cover} className="mt-3" />}
         </div>
       </header>
 

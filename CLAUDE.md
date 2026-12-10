@@ -15,8 +15,9 @@ npm run dev          # dev server
 npm run build        # production build (also the main type/route check)
 npm run lint         # eslint flat config (eslint-config-next 16: core-web-vitals + typescript, React Compiler rules)
 npx tsc --noEmit     # typecheck only
-npm run check        # assert-based check of pure logic (validation, reading stats, slugify, image sniffing); Node runs the .ts directly
+npm run check        # assert-based check of pure logic (validation, reading stats, slugify, image sniffing, CDN cover mapping); Node runs the .ts directly
 npm run db:migrate   # apply pending db/migrations/*.sql (-- --status to list, -- --seed to also load db/seed.sql)
+npm run covers:snapshot  # refresh data/covers-manifest.snapshot.json from the RBS CDN manifest
 npx shadcn add <c>   # add a shadcn component into src/components/ui (style: base-nova, built on @base-ui/react)
 ```
 
@@ -34,7 +35,7 @@ npx playwright-cli screenshot --filename=.playwright-cli/<name>.png   # output d
 npx playwright-cli close
 ```
 
-Env vars live in `.env.local` (copy it from `.env.example`): `DATABASE_URL`, `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, optional `DATABASE_POOL_MAX`, `GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET`, `RESEND_API_KEY`/`EMAIL_FROM`, `SUPABASE_URL` + `SUPABASE_SERVICE_ROLE_KEY` (or `SUPABASE_SECRET_KEY`) for image uploads, `NEXT_PUBLIC_GA_MEASUREMENT_ID`, `NEXT_PUBLIC_SITE_URL` (production: `https://ruangbukusaya.blog`).
+Env vars live in `.env.local` (copy it from `.env.example`): `DATABASE_URL`, `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, optional `DATABASE_POOL_MAX`, `GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET`, `RESEND_API_KEY`/`EMAIL_FROM`, `SUPABASE_URL` + `SUPABASE_SERVICE_ROLE_KEY` (or `SUPABASE_SECRET_KEY`) for image uploads, `NEXT_PUBLIC_GA_MEASUREMENT_ID`, `NEXT_PUBLIC_SITE_URL` (production: `https://ruangbukusaya.blog`), optional `NEXT_PUBLIC_CDN_BASE` (cover CDN base; defaults to jsDelivr).
 
 Production is Vercel (functions pinned to `icn1` in `vercel.json`, next to the Supabase database in Seoul) with Supabase Postgres.
 
@@ -44,9 +45,9 @@ Development uses a local PostgreSQL (`postgres://postgres@localhost:5432/ruangbu
 
 **Data layer.** Plain PostgreSQL through a `pg` Pool (`src/lib/db.ts`: small pool registered with `attachDatabasePool` from `@vercel/functions`; it also makes `date` columns come back as `"YYYY-MM-DD"` strings). The schema lives in numbered files in `db/migrations/` (`0001_baseline.sql` is the former `db/schema.sql`). Tables:
 - Better Auth: `user`, `session`, `account`, `verification`. `user` has extra `status`/`avatar` columns exposed via `additionalFields`, plus `journal_public`.
-- `reviews`, with `rating`, `updated_at` and `book_id`.
+- `reviews`, with `rating`, `updated_at`, `book_id` and `cover_image` (the writer's chosen CDN cover; null = the book's cover).
 - The reading tracker: `readings` (a book on a user's shelf, with `book_id`) and `reading_logs` (one reading session with optional page and note).
-- `books`, `drafts` (one server draft per user, jsonb), `uploads` (log of stored images).
+- `books` (with `cover_edition`: a CDN slug overriding the primary edition, set by hand), `drafts` (one server draft per user, jsonb), `uploads` (log of stored images).
 
 `scripts/migrate.mjs` (`npm run db:migrate`) applies pending files and records them in `schema_migrations`. Each file runs in one transaction under an advisory lock, so it is safe with the Supabase pooler and concurrent builds. The production build runs it automatically: `build` is `migrate --if-production && next build`, and the migrate step only acts when `VERCEL_ENV=production`. Rules for migrations:
 - They must be additive and backward-compatible: the old deployment keeps serving until the new one is live.
@@ -55,6 +56,13 @@ Development uses a local PostgreSQL (`postgres://postgres@localhost:5432/ruangbu
 Sample data (5 readers with reviews, shelves and reading logs) is in `db/seed.sql` (`npm run db:migrate -- --seed`). The TS mirror of `reviews` is `src/types/review.ts`. When you add a column, add a migration and update the type and the insert in `src/app/api/reviews/route.ts`.
 
 **Books are derived, never written by app code.** Triggers on `reviews` and `readings` (insert, or an update of the title/author columns) call `book_id_for(title, author)`. It finds or creates the `books` row by a normalized key (case- and whitespace-insensitive; a blank author matches an existing book with the same title) and sets `book_id`. Slug collisions get the author's slug appended. `src/lib/books.ts` reads them (`getBook`, `getReviewedBooks`, `getBookReviews`); reader counts there respect `journal_public`.
+
+**Book covers come from RBS CDN** (`datellmlab/rbs-cdn`), never from rows. The CDN manifest is the source of truth: a book gets a cover when its slug (`books.slug`, else `slugify(title)`) matches a manifest `book_slug`, so a new manifest entry shows up without code or data changes. Alternate editions have slugs ending in `-alt`.
+- `src/lib/cdn.ts` is pure (no imports; also used by the editor and `scripts/check.mjs`): manifest types, `buildCoverIndex`, `pickCover` (order: `reviews.cover_image` → `books.cover_edition` → primary edition), `coverSources` (jsDelivr or `NEXT_PUBLIC_CDN_BASE`, then the Vercel proxy), `coverAlt`, `coverCredit`, `searchCovers`.
+- `src/lib/cover-index.ts` (server): `getCoverIndex()` fetches the manifest (jsDelivr, then raw GitHub, revalidate 3600) and falls back to the committed `data/covers-manifest.snapshot.json`; `findCover()`; `canonicalCoverImage()`, which the review API uses to keep `cover_image` only when it is a manifest cover of the reviewed book.
+- Render covers with `BookCover` (`src/components/book-cover.tsx`, async server component). It renders the client `CoverImage` (next/image `unoptimized`, width/height from `trimmed_size`, tries each source, then falls back) or the typographic `CoverPlaceholder` from `reading.tsx`. Variants: `card` (`-400.webp`) for lists, `detail` (`-cover.webp`) for the book page, the `.jpg` for JSON-LD, the image sitemap and OG images (Satori can't render WebP; the JPG is a padded square, so `OgBookCover` crops it to the trimmed ratio). Pass `alt=""` when the book title is printed next to the cover; otherwise the alt is `Cover buku <Judul> karya <Penulis>`. Show `CoverCredit` (`Cover: <Sumber> — <Edisi> (<Penerbit>)`, linked to the product page) where a cover is the page's main image.
+- The editor gets the manifest's covers as a prop: `CoverChoice` (sidebar) picks the review's edition, and the image dialog's "Sampul CDN" tab inserts a Tiptap `figure` node (`src/components/editor-figure.ts`: `<figure><img width height><figcaption>caption<small><a>credit</a></small></figcaption></figure>`). The sanitizer allows `figure`, `figcaption` and `small`.
+- `public/sw.js` ignores cross-origin requests, so CDN images are not cached offline.
 
 **Graceful no-DB mode.** `src/lib/db.ts` exports `db` as `null` when `DATABASE_URL` is missing, so `next build` works without a database. Every data access must guard `if (!db)` and fall back: return `[]`/`null` in pages and the sitemap, and `503` in the API. Follow this pattern in new code.
 
@@ -105,7 +113,7 @@ Theme tokens are CSS variables in `src/app/globals.css`, mapped to Tailwind thro
 - Public pages are network-first. Each page is saved together with the `/_next/static` assets its HTML references, and assets no longer referenced are dropped periodically.
 - The fallback is `/offline`, which also lists the saved pages.
 - It never caches `/api`, private or auth pages, RSC requests, or `private`/`no-store` responses.
-- Bump `VERSION` when you change the strategy. There is no `tailwind.config`. The `@utility` classes (`kicker`, `btn-circle`, `btn-pill`) and `.prose` (the hand-written article body) are also defined there. Use `cn()` from `@/lib/utils` for class merging. `next.config.ts` allows remote images from any HTTPS host, for `cover_image`.
+- Bump `VERSION` when you change the strategy. There is no `tailwind.config`. The `@utility` classes (`kicker`, `btn-circle`, `btn-pill`) and `.prose` (the hand-written article body) are also defined there. Use `cn()` from `@/lib/utils` for class merging. `next.config.ts` allows remote images from any HTTPS host; cover images use `unoptimized` because the CDN already serves sized WebP.
 
 ## Conventions
 

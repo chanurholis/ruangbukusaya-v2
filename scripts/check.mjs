@@ -15,6 +15,19 @@ import {
 import { formatDate, jakartaIso, readMinutes } from "../src/lib/utils.ts";
 import { slugify } from "../src/lib/slug.ts";
 import { sniffImage } from "../src/lib/image-type.ts";
+import { readFileSync } from "node:fs";
+import {
+  buildCoverIndex,
+  cleanEdition,
+  coverAlt,
+  coverCredit,
+  coverKeyFromUrl,
+  coverSources,
+  pickCover,
+  searchCovers,
+  CDN_PROXY,
+} from "../src/lib/cdn.ts";
+import { COVER_URL } from "../src/lib/validation.ts";
 
 assert.equal(addDays("2026-02-28", 1), "2026-03-01");
 assert.equal(addDays("2026-01-01", -1), "2025-12-31");
@@ -90,5 +103,44 @@ assert.equal(sniffImage(bytes("GIF89a")), "gif");
 assert.equal(sniffImage(bytes("RIFF", [0, 0, 0, 0], "WEBPVP8 ")), "webp");
 assert.equal(sniffImage(bytes("<svg onload=alert(1)>")), null);
 assert.equal(sniffImage(bytes("RIFF", [0, 0, 0, 0], "WAVE")), null);
+
+// sampul RBS CDN (dari snapshot manifest yang ter-commit)
+const snapshot = JSON.parse(readFileSync(new URL("../data/covers-manifest.snapshot.json", import.meta.url), "utf8"));
+const covers = buildCoverIndex(snapshot);
+assert.ok(covers.all.length >= 20, "snapshot manifest berisi sampul");
+assert.deepEqual(
+  covers.byBook.get("laskar-pelangi").map((c) => c.key),
+  ["laskar-pelangi", "laskar-pelangi-alt"],
+  "edisi utama dulu"
+);
+const lp = covers.byKey.get("laskar-pelangi");
+assert.equal(lp.primary, true);
+assert.equal(lp.edition, "Indonesian");
+assert.deepEqual([lp.width, lp.height], [326, 500], "ukuran dari trimmed_size");
+assert.equal(lp.card, "covers/laskar-pelangi-400.webp");
+assert.equal(cleanEdition("Indonesian reissue Sabak Grip (Gramedia); edisi GPU lama tidak terdaftar", "Gramedia"), "Indonesian reissue Sabak Grip");
+assert.equal(coverAlt(lp), "Cover buku Laskar Pelangi karya Andrea Hirata");
+assert.equal(coverCredit(lp), "Periplus — Indonesian (Bentang Pustaka)");
+assert.equal(coverCredit(covers.byKey.get("laskar-pelangi-alt")), "Periplus — English", "tanpa penerbit");
+
+const jsd = "https://cdn.jsdelivr.net/gh/datellmlab/rbs-cdn@main/public/covers/laskar-pelangi-alt.jpg";
+assert.equal(coverKeyFromUrl(jsd), "laskar-pelangi-alt");
+assert.equal(coverKeyFromUrl(`${CDN_PROXY}/covers/bumi-manusia-cover.webp`), "bumi-manusia");
+assert.equal(coverKeyFromUrl("https://x.test/covers/hujan-400.webp?v=2"), "hujan");
+assert.equal(coverKeyFromUrl("https://x.test/gambar/hujan.png"), null);
+assert.equal(coverKeyFromUrl(null), null);
+assert.ok(COVER_URL.test(jsd) && !COVER_URL.test("https://x.test/covers/a.png") && !COVER_URL.test("http://x.test/covers/a.jpg"));
+
+assert.equal(pickCover(covers, { bookSlug: "laskar-pelangi" }).key, "laskar-pelangi");
+assert.equal(pickCover(covers, { bookSlug: "laskar-pelangi", edition: "laskar-pelangi-alt" }).key, "laskar-pelangi-alt", "edisi pilihan buku");
+assert.equal(pickCover(covers, { bookSlug: "laskar-pelangi", edition: "laskar-pelangi", image: jsd }).key, "laskar-pelangi-alt", "pilihan penulis menang");
+assert.equal(pickCover(covers, { bookSlug: "laskar-pelangi", edition: "tidak-ada" }).key, "laskar-pelangi", "edisi tak dikenal → utama");
+assert.equal(pickCover(covers, { bookSlug: "buku-tanpa-sampul" }), null);
+assert.deepEqual(coverSources(lp, "card", "https://cdn.test/"), ["https://cdn.test/covers/laskar-pelangi-400.webp", `${CDN_PROXY}/covers/laskar-pelangi-400.webp`]);
+assert.ok(searchCovers(covers.all, "EKA kurniawan").some((c) => c.key === "cantik-itu-luka"), "cari penulis, tanpa peka huruf besar");
+assert.equal(searchCovers(covers.all, "laskar xyz").length, 0, "semua kata harus cocok");
+
+assert.ok(isValid(validateReview({ ...review, cover_image: jsd })));
+assert.ok(validateReview({ ...review, cover_image: "https://x.test/a.png" }).cover_image);
 
 console.log("check OK");

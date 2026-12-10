@@ -6,7 +6,9 @@ export type Reading = {
   id: string;
   title: string;
   author: string | null;
-  cover: string | null;
+  cover: string | null; // warna sampul tipografis
+  book_slug: string | null; // dari tabel books: untuk sampul RBS CDN
+  book_cover_edition: string | null;
   total_pages: number | null;
   status: "reading" | "finished";
   started_on: string;
@@ -25,14 +27,20 @@ export type ReadingLog = {
   title: string;
   author: string | null;
   cover: string | null;
+  book_slug: string | null;
+  book_cover_edition: string | null;
 };
 
 export const today = () => jakartaNow().slice(0, 10);
 
+// Slug & edisi sampul buku dari tabel books (rak bacaan tertaut lewat book_id), untuk sampul RBS CDN.
+const BOOK_COVER_COLUMNS = `(select b.slug from books b where b.id = r.book_id) as book_slug,
+            (select b.cover_edition from books b where b.id = r.book_id) as book_cover_edition`;
+
 export async function getReadings(userId: string): Promise<Reading[]> {
   if (!db) return [];
   const { rows } = await db.query<Reading>(
-    `select r.id, r.title, r.author, r.cover, r.total_pages, r.status, r.started_on, r.finished_on,
+    `select r.id, r.title, r.author, r.cover, ${BOOK_COVER_COLUMNS}, r.total_pages, r.status, r.started_on, r.finished_on,
             max(l.page) as last_page, max(l.date) as last_read, count(l.id)::int as log_count
        from readings r left join reading_logs l on l.reading_id = r.id
       where r.user_id = $1
@@ -46,7 +54,7 @@ export async function getReadings(userId: string): Promise<Reading[]> {
 export async function getLogs(userId: string, limit = 60): Promise<ReadingLog[]> {
   if (!db) return [];
   const { rows } = await db.query<ReadingLog>(
-    `select l.id, l.reading_id, l.date, l.page, l.note, r.title, r.author, r.cover
+    `select l.id, l.reading_id, l.date, l.page, l.note, r.title, r.author, r.cover, ${BOOK_COVER_COLUMNS}
        from reading_logs l join readings r on r.id = l.reading_id
       where l.user_id = $1
       order by l.date desc, l.created_at desc
